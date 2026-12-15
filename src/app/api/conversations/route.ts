@@ -2,7 +2,7 @@ import { and, desc, eq, exists, ilike, or } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { conversations, messages } from "@/db/schema";
+import { assistants, conversations, messages, projects } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
@@ -11,7 +11,7 @@ import { withUserTransaction } from "@/db/user-transaction";
 import { escapeLikeSearchTerm } from "@/lib/conversation-search";
 
 export const runtime = "nodejs";
-const createSchema = z.object({ title: z.string().trim().min(1).max(160).optional() });
+const createSchema = z.object({ title: z.string().trim().min(1).max(160).optional(), projectId: z.string().uuid().nullable().optional(), assistantId: z.string().uuid().nullable().optional() }).strict();
 
 async function currentUser() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -98,11 +98,23 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: "Invalid conversation details." }, { status: 400 });
     failureStage = "database_insert";
     const created = await withUserTransaction(user.id, async (tx) => {
+      if (parsed.data.projectId) {
+        const [owned] = await tx.select({ id: projects.id }).from(projects)
+          .where(and(eq(projects.id, parsed.data.projectId), eq(projects.userId, user.id))).limit(1);
+        if (!owned) return null;
+      }
+      if (parsed.data.assistantId) {
+        const [owned] = await tx.select({ id: assistants.id }).from(assistants)
+          .where(and(eq(assistants.id, parsed.data.assistantId), eq(assistants.userId, user.id))).limit(1);
+        if (!owned) return null;
+      }
       const [row] = await tx.insert(conversations).values({
         userId: user.id, title: parsed.data.title ?? "New conversation",
-      }).returning({ id: conversations.id, title: conversations.title, createdAt: conversations.createdAt, updatedAt: conversations.updatedAt });
+        projectId: parsed.data.projectId ?? null, assistantId: parsed.data.assistantId ?? null,
+      }).returning({ id: conversations.id, title: conversations.title, projectId: conversations.projectId, assistantId: conversations.assistantId, createdAt: conversations.createdAt, updatedAt: conversations.updatedAt });
       return row;
     });
+    if (!created) return NextResponse.json({ error: "Project or assistant not found." }, { status: 404 });
     return NextResponse.json({ conversation: created }, { status: 201, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const candidate = error as { name?: unknown; code?: unknown; message?: unknown };
