@@ -36,11 +36,11 @@ export const connectorRegistry: ConnectorDefinition[] = [
     id: "vercel",
     name: "Vercel",
     category: "developer",
-    description: "Connect Vercel with your own API token to see your projects inside SAMURA. The token is encrypted at rest, never shown again, and you can disconnect at any time.",
+    description: "Log in with Vercel to connect your account. No token to paste: you approve on Vercel, SAMURA stores encrypted OAuth tokens, refreshes them automatically, and revokes them when you disconnect.",
     status: "setup_required",
-    auth: "token",
-    scopes: ["Vercel API token you create and can revoke", "read projects"],
-    actions: ["view_profile", "list_projects"],
+    auth: "oauth",
+    scopes: ["openid", "email", "profile", "offline_access"],
+    actions: ["view_profile", "list_projects", "disconnect"],
   },
   {
     id: "mcp",
@@ -88,8 +88,9 @@ export function getConnectorRegistry() {
   const encryptionReady = Boolean(process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY && process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32);
   const driveConfigured = encryptionReady && Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   const slackConfigured = encryptionReady && Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET);
+  const vercelConfigured = encryptionReady && Boolean(process.env.VERCEL_CLIENT_ID && process.env.VERCEL_CLIENT_SECRET);
   const availability: Record<string, boolean> = {
-    github: githubConfigured, vercel: encryptionReady,
+    github: githubConfigured, vercel: vercelConfigured,
     "google-drive": driveConfigured, slack: slackConfigured,
   };
   return connectorRegistry.map((connector) => connector.id in availability
