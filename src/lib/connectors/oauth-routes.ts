@@ -6,8 +6,9 @@ import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import {
   OAUTH_PROVIDERS, authorizeUrl, callbackUrl, oauthConfigured, storeOAuthToken,
-  type OAuthProviderId,
+  vercelIntegrationConfigured, type OAuthProviderId,
 } from "@/lib/connectors/oauth-providers";
+import { encodeVercelIntegrationMetadata, safeVercelNextUrl } from "@/lib/connectors/vercel";
 
 export async function oauthAuthorize(id: OAuthProviderId, request: Request) {
   const cfg = OAUTH_PROVIDERS[id];
@@ -24,11 +25,14 @@ export async function oauthAuthorize(id: OAuthProviderId, request: Request) {
   // Vercel requires PKCE (S256) and supports nonce replay protection.
   const codeVerifier = randomBytes(48).toString("base64url");
   const nonce = randomBytes(24).toString("hex");
-  const pkce = id === "vercel"
+  // PKCE/nonce apply to Sign in with Vercel only; the integration install
+  // flow is a plain state-bound redirect to vercel.com/integrations/<slug>/new.
+  const vercelSignIn = id === "vercel" && !vercelIntegrationConfigured();
+  const pkce = vercelSignIn
     ? { codeChallenge: createHash("sha256").update(codeVerifier).digest("base64url"), nonce }
     : undefined;
   const response = NextResponse.redirect(authorizeUrl(id, state, pkce));
-  if (id === "vercel") {
+  if (vercelSignIn) {
     const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: cfg.cookiePath, maxAge: 600 };
     response.cookies.set("samura_vercel_oauth_verifier", codeVerifier, opts);
     response.cookies.set("samura_vercel_oauth_nonce", nonce, opts);
@@ -99,6 +103,42 @@ export async function oauthCallback(id: OAuthProviderId, request: Request) {
         accessToken: token.access_token, refreshToken: token.refresh_token ?? null,
         scope: token.scope ?? null, expiresInSeconds: token.expires_in ?? null,
       });
+    } else if (id === "vercel" && url.searchParams.has("configurationId")) {
+      // Integrations Console install callback: code + configurationId +
+      // teamId (team installs) + next. Exchange at /v2/oauth/access_token;
+      // the returned installation token is long-lived (no refresh token).
+      if (!vercelIntegrationConfigured()) return fail("setup_required");
+      const configurationId = url.searchParams.get("configurationId") ?? "";
+      const tokenResponse = await fetch("https://api.vercel.com/v2/oauth/access_token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: process.env.VERCEL_INTEGRATION_CLIENT_ID ?? "",
+          client_secret: process.env.VERCEL_INTEGRATION_CLIENT_SECRET ?? "",
+          code, redirect_uri: callbackUrl(id),
+        }),
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      if (!tokenResponse.ok) return fail("token_exchange_failed");
+      const token = await tokenResponse.json() as {
+        access_token?: string; token_type?: string; installation_id?: string;
+        user_id?: string; team_id?: string | null;
+      };
+      if (!token.access_token) return fail("token_exchange_failed");
+      const installationId = token.installation_id ?? configurationId;
+      await storeOAuthToken(session.user.id, id, {
+        accountId: installationId,
+        accessToken: token.access_token, refreshToken: null,
+        scope: encodeVercelIntegrationMetadata({
+          installationId,
+          teamId: token.team_id ?? url.searchParams.get("teamId"),
+          userId: token.user_id ?? null,
+        }),
+        expiresInSeconds: null,
+      });
+      // Completing the installation requires visiting Vercel's next URL;
+      // skipping it cancels the install and invalidates the token.
+      const next = safeVercelNextUrl(url.searchParams.get("next"));
+      if (next) return clear(NextResponse.redirect(next));
     } else if (id === "vercel") {
       const cookieValue = (name: string) => request.headers.get("cookie")?.split(";").map(v => v.trim())
         .find(v => v.startsWith(name + "="))?.slice(name.length + 1) ?? "";
@@ -151,13 +191,16 @@ export async function oauthCallback(id: OAuthProviderId, request: Request) {
       if (!tokenResponse.ok) return fail("token_exchange_failed");
       const token = await tokenResponse.json() as {
         ok?: boolean; team?: { id?: string };
-        authed_user?: { id?: string; access_token?: string; scope?: string };
+        authed_user?: { id?: string; access_token?: string; refresh_token?: string; expires_in?: number; scope?: string };
       };
       const userToken = token.authed_user?.access_token;
       if (!token.ok || !userToken) return fail("token_exchange_failed");
       await storeOAuthToken(session.user.id, id, {
         accountId: `${token.team?.id ?? "team"}:${token.authed_user?.id ?? "user"}`,
         accessToken: userToken, scope: token.authed_user?.scope ?? null,
+        // Present only when Slack token rotation is enabled on the app.
+        refreshToken: token.authed_user?.refresh_token ?? null,
+        expiresInSeconds: token.authed_user?.expires_in ?? null,
       });
     }
   } catch {

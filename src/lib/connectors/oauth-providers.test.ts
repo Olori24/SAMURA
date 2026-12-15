@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { authorizeUrl, callbackUrl, oauthConfigured } from "./oauth-providers";
+import { authorizeUrl, callbackUrl, oauthConfigured, vercelIntegrationConfigured } from "./oauth-providers";
 
 describe("connector OAuth login providers", () => {
   afterEach(() => { vi.unstubAllEnvs(); });
@@ -15,6 +15,20 @@ describe("connector OAuth login providers", () => {
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("nonce")).toBe("nonce-1");
     expect(url.searchParams.get("redirect_uri")).toContain("/api/connectors/vercel/callback");
+  });
+  it("prefers the Integrations Console install flow when configured", () => {
+    vi.stubEnv("SAMURA_CONNECTOR_ENCRYPTION_KEY", "x".repeat(40));
+    vi.stubEnv("VERCEL_INTEGRATION_CLIENT_ID", "icfg-client");
+    vi.stubEnv("VERCEL_INTEGRATION_CLIENT_SECRET", "secret");
+    vi.stubEnv("VERCEL_INTEGRATION_SLUG", "samura-ai");
+    expect(vercelIntegrationConfigured()).toBe(true);
+    expect(oauthConfigured("vercel")).toBe(true);
+    const url = new URL(authorizeUrl("vercel", "state-abc"));
+    expect(url.origin + url.pathname).toBe("https://vercel.com/integrations/samura-ai/new");
+    expect(url.searchParams.get("state")).toBe("state-abc");
+    expect(url.searchParams.get("scope")).toBeNull();
+    vi.stubEnv("VERCEL_INTEGRATION_SLUG", "Bad Slug!");
+    expect(vercelIntegrationConfigured()).toBe(false);
   });
   it("gates Vercel on client credentials plus encryption key", () => {
     vi.stubEnv("VERCEL_CLIENT_ID", "");

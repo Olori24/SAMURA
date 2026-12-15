@@ -36,11 +36,11 @@ export const connectorRegistry: ConnectorDefinition[] = [
     id: "vercel",
     name: "Vercel",
     category: "developer",
-    description: "Log in with Vercel to connect your account. No token to paste: you approve on Vercel, SAMURA stores encrypted OAuth tokens, refreshes them automatically, and revokes them when you disconnect.",
+    description: "Install SAMURA on your Vercel account or team with read-only access to projects, deployments and team details. You choose the account and projects on Vercel; no token to paste, and SAMURA cannot deploy or change anything.",
     status: "setup_required",
     auth: "oauth",
-    scopes: ["openid", "email", "profile", "offline_access"],
-    actions: ["view_profile", "list_projects", "disconnect"],
+    scopes: ["project (Read)", "deployment (Read)", "team (Read)", "user (Read)"],
+    actions: ["view_profile", "view_team", "list_projects", "list_deployments", "disconnect"],
   },
   {
     id: "mcp",
@@ -88,7 +88,10 @@ export function getConnectorRegistry() {
   const encryptionReady = Boolean(process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY && process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32);
   const driveConfigured = encryptionReady && Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
   const slackConfigured = encryptionReady && Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET);
-  const vercelConfigured = encryptionReady && Boolean(process.env.VERCEL_CLIENT_ID && process.env.VERCEL_CLIENT_SECRET);
+  const vercelConfigured = encryptionReady && (
+    Boolean(process.env.VERCEL_INTEGRATION_CLIENT_ID && process.env.VERCEL_INTEGRATION_CLIENT_SECRET && process.env.VERCEL_INTEGRATION_SLUG)
+    || Boolean(process.env.VERCEL_CLIENT_ID && process.env.VERCEL_CLIENT_SECRET)
+  );
   const availability: Record<string, boolean> = {
     github: githubConfigured, vercel: vercelConfigured,
     "google-drive": driveConfigured, slack: slackConfigured,

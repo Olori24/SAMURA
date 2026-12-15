@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
-import { deleteOAuthAccount, loadOAuthAccount, oauthConfigured } from "@/lib/connectors/oauth-providers";
+import { deleteOAuthAccount, loadOAuthAccount, oauthConfigured, slackAccessToken } from "@/lib/connectors/oauth-providers";
 
 export const runtime = "nodejs";
 const noStore = { "Cache-Control": "private, no-store, max-age=0", Vary: "Cookie" };
@@ -26,9 +26,16 @@ export async function GET(request: Request) {
   if (rate.unavailable) return NextResponse.json({ error: "Slack search is temporarily unavailable." }, { status: 503, headers: noStore });
   if (!rate.allowed) return NextResponse.json({ error: "Slack search limit reached. Try again shortly." }, { status: 429, headers: noStore });
 
+  const token = await slackAccessToken(session.user.id).catch(() => null);
+  if (!token) {
+    return NextResponse.json(
+      { connected: true, needsReauthorization: true, matches: [], error: "Slack authorization expired or was revoked. Reconnect Slack." },
+      { status: 401, headers: noStore },
+    );
+  }
   const response = await fetch(
     "https://slack.com/api/search.messages?" + new URLSearchParams({ query, count: "20", sort: "timestamp" }).toString(),
-    { headers: { Authorization: "Bearer " + account.accessToken }, cache: "no-store", signal: AbortSignal.timeout(12_000) },
+    { headers: { Authorization: "Bearer " + token }, cache: "no-store", signal: AbortSignal.timeout(12_000) },
   ).catch(() => null);
   if (!response) return NextResponse.json({ error: "Slack could not be reached." }, { status: 502, headers: noStore });
   const data = await response.json().catch(() => null) as {
