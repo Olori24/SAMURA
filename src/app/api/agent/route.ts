@@ -89,7 +89,9 @@ export async function POST(request: Request) {
     }, { timeout: 20_000 });
     planRaw = planCompletion.choices[0]?.message?.content ?? "";
   } catch {
-    return NextResponse.json({ error: "Agent planner could not reach the AI provider." }, { status: 502, headers: noStore });
+    // Planner provider hiccup must not kill the agent: fall back to a
+    // deterministic plan (web search for current-facts goals).
+    planRaw = JSON.stringify({ steps: [{ tool: "web_search", query: goal.slice(0, 500), why: "Planner unavailable; default search" }], proposedWrite: null });
   }
   const plan = parseAgentPlan(planRaw);
   // Heuristic safety net: current-facts goals always get a real web search.
