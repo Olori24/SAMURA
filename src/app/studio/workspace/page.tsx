@@ -8,7 +8,7 @@ const sections = [
   { key: "projects", title: "Projects", icon: FolderKanban, endpoint: "/api/projects", field: "name", placeholder: "Project name", note: "Group conversations under a project with its own instructions." },
   { key: "assistants", title: "Custom assistants", icon: Bot, endpoint: "/api/assistants", field: "name", placeholder: "Assistant name", note: "Reusable assistants with their own instructions." },
   { key: "memories", title: "Memory", icon: Brain, endpoint: "/api/memories", field: "content", placeholder: "Something SAMURA should remember", note: "You control every memory. Delete any of them at any time." },
-  { key: "scheduledTasks", title: "Scheduled tasks", icon: CalendarClock, endpoint: "/api/scheduled-tasks", field: "title", placeholder: "Task title", note: "Records only for now. No runner executes these yet, and nothing is sent." },
+  { key: "scheduledTasks", title: "Scheduled tasks", icon: CalendarClock, endpoint: "/api/scheduled-tasks", field: "title", placeholder: "Task title", note: "Runner active: due tasks execute daily via cron and catch up when you open this workspace. Results are saved as documents with run history." },
 ] as const;
 export default function WorkspacePage() {
   const { data: session, isPending } = authClient.useSession();

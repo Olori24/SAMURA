@@ -156,11 +156,29 @@ export const scheduledTasks = pgTable("scheduled_task", {
   enabled: boolean("enabled").notNull().default(true),
   nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
   lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  lastStatus: varchar("last_status", { length: 24 }),
+  lastError: text("last_error"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("scheduled_task_owner_next_idx").on(t.userId, t.nextRunAt),
   check("scheduled_task_interval_check", sql`${t.intervalMinutes} BETWEEN 15 AND 43200`),
   check("scheduled_task_title_check", sql`length(trim(${t.title})) BETWEEN 1 AND 160`)]);
+
+export const scheduledTaskRuns = pgTable("scheduled_task_run", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  taskId: uuid("task_id").notNull().references(() => scheduledTasks.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: varchar("status", { length: 24 }).notNull(),
+  trigger: varchar("trigger", { length: 24 }).notNull(),
+  result: text("result"),
+  error: text("error"),
+  documentId: uuid("document_id"),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, (t) => [index("scheduled_task_run_owner_started_idx").on(t.userId, t.startedAt),
+  index("scheduled_task_run_task_started_idx").on(t.taskId, t.startedAt),
+  check("scheduled_task_run_status_check", sql`${t.status} IN ('running','succeeded','failed')`),
+  check("scheduled_task_run_trigger_check", sql`${t.trigger} IN ('cron','manual','catchup')`)]);
 
 export const conversationShares = pgTable("conversation_share", {
   id: uuid("id").primaryKey().defaultRandom(),

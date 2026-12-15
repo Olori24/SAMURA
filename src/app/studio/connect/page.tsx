@@ -60,6 +60,15 @@ export default function ConnectPage() {
   const [mcpToken, setMcpToken] = useState("");
   const [mcpTool, setMcpTool] = useState("");
   const [mcpArgs, setMcpArgs] = useState("{}");
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [driveSetup, setDriveSetup] = useState(false);
+  const [driveFiles, setDriveFiles] = useState<Array<{ id: string; name: string; webViewLink?: string }>>([]);
+  const [driveNotice, setDriveNotice] = useState("");
+  const [slackConnected, setSlackConnected] = useState(false);
+  const [slackSetup, setSlackSetup] = useState(false);
+  const [slackQuery, setSlackQuery] = useState("");
+  const [slackMatches, setSlackMatches] = useState<Array<{ text: string; username: string | null; channel: string | null; permalink: string | null }>>([]);
+  const [slackNotice, setSlackNotice] = useState("");
 
   useEffect(() => {
     if (isPending) return;
@@ -147,6 +156,32 @@ export default function ConnectPage() {
       .catch(() => {});
   }, [isPending, session?.user]);
 
+  useEffect(() => {
+    if (isPending || !session?.user) return;
+    const params = new URLSearchParams(window.location.search);
+    fetch("/api/connectors/google-drive", { cache: "no-store" }).then(async r => { const d = await r.json(); if (r.ok) { setDriveConnected(Boolean(d.connected)); setDriveSetup(Boolean(d.setupRequired)); setDriveFiles(d.files ?? []); if (d.needsReauthorization) setDriveNotice("Google Drive authorization expired. Reconnect to continue."); } }).catch(() => {});
+    fetch("/api/connectors/slack", { cache: "no-store" }).then(async r => { const d = await r.json(); if (r.ok) { setSlackConnected(Boolean(d.connected)); setSlackSetup(Boolean(d.setupRequired)); } }).catch(() => {});
+    if (params.get("drive") === "connected") setDriveNotice("Google Drive connected successfully.");
+    else if (params.get("drive")) setDriveNotice("Google Drive connection: " + (params.get("drive") ?? "").replaceAll("_", " ") + ".");
+    if (params.get("slack") === "connected") setSlackNotice("Slack connected successfully.");
+    else if (params.get("slack")) setSlackNotice("Slack connection: " + (params.get("slack") ?? "").replaceAll("_", " ") + ".");
+  }, [isPending, session?.user]);
+
+  async function disconnectOAuth(kind: "google-drive" | "slack") {
+    const r = await fetch("/api/connectors/" + kind, { method: "DELETE" });
+    if (!r.ok) { (kind === "slack" ? setSlackNotice : setDriveNotice)("Could not disconnect."); return; }
+    if (kind === "slack") { setSlackConnected(false); setSlackMatches([]); setSlackNotice("Slack disconnected. Stored credential removed and revocation requested."); }
+    else { setDriveConnected(false); setDriveFiles([]); setDriveNotice("Google Drive disconnected. Stored credential removed and revocation requested."); }
+  }
+  async function searchSlack(event: React.FormEvent) {
+    event.preventDefault(); setSlackNotice("");
+    const r = await fetch("/api/connectors/slack?q=" + encodeURIComponent(slackQuery), { cache: "no-store" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { setSlackNotice(d.error ?? "Slack search failed."); return; }
+    setSlackMatches(d.matches ?? []);
+    if (!d.matches?.length) setSlackNotice("No Slack messages matched.");
+  }
+
   async function connectVercel(event: React.FormEvent) {
     event.preventDefault(); setVercelBusy(true); setVercelNotice("");
     try {
@@ -211,7 +246,7 @@ export default function ConnectPage() {
         <div className="mb-3 grid h-11 w-11 place-items-center rounded-2xl border border-teal-300/20 bg-teal-300/10 text-teal-200"><Plug size={21}/></div>
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-teal-200">SAMURA Connect</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">Your tools, under your control.</h1>
-        <p className="mt-4 text-sm leading-7 text-slate-400">Explore plugins, inspect permissions, and run available actions. GitHub supports repository inspection and AI-generated, human-approved pull requests. Drive and Slack remain setup-gated.</p>
+        <p className="mt-4 text-sm leading-7 text-slate-400">Explore plugins, inspect permissions, and run available actions. GitHub supports repository inspection and AI-generated, human-approved pull requests. Drive and Slack connect when their OAuth credentials are configured.</p>
         <div className="mt-4 flex flex-wrap gap-2"><Link href="/studio/github-engine" className="inline-flex items-center gap-2 rounded-xl border border-teal-200/25 bg-teal-200/[0.06] px-4 py-2.5 text-sm font-semibold text-teal-100 transition hover:bg-teal-200/10"><Github size={16}/> Open AI engineering workspace</Link><Link href="/studio/github-publish" className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-white/[0.04]">Manual single-file publisher</Link></div>
       </header>
 
@@ -234,7 +269,7 @@ export default function ConnectPage() {
             </div>
             <div className="mt-5 border-t border-white/10 pt-4"><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300"><ShieldCheck size={14}/> Permissions / data access</p><ul className="space-y-1">{connector.scopes.map(scope=><li key={scope} className="text-xs leading-5 text-slate-500">• {scope}</li>)}</ul></div>
             <div className="mt-4 flex flex-wrap gap-2">{connector.actions.map(a=><span key={a} className="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-slate-400">{a.replaceAll("_"," ")}</span>)}</div>
-            <button onClick={()=>{if(connector.id==="github"&&available){window.location.assign("/api/connectors/github/authorize");return;}setSelected(connector);setResult("");setError("");setAction(connector.actions[0] ?? "");setInput("");}} className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium transition hover:border-teal-200/30 hover:bg-white/[0.035]">{connector.id==="github"&&available ? <><Github size={15}/> Connect GitHub</> : available ? <><Sparkles size={15}/> Open plugin</> : <><LockKeyhole size={15}/> View setup requirements</>}</button>
+            <button onClick={()=>{if(available&&(connector.id==="github"||connector.id==="google-drive"||connector.id==="slack")){window.location.assign("/api/connectors/"+connector.id+"/authorize");return;}setSelected(connector);setResult("");setError("");setAction(connector.actions[0] ?? "");setInput("");}} className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium transition hover:border-teal-200/30 hover:bg-white/[0.035]">{available&&(connector.id==="github"||connector.id==="google-drive"||connector.id==="slack") ? <><Plug size={15}/> Connect {connector.name}</> : available ? <><Sparkles size={15}/> Open plugin</> : <><LockKeyhole size={15}/> View setup requirements</>}</button>
           </article>;
         })}
       </div>
@@ -311,7 +346,27 @@ export default function ConnectPage() {
         {vercelNotice && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-slate-300">{vercelNotice}</p>}
       </section>
 
-      <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-7"><div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-200/10 text-teal-200"><ShieldCheck size={19}/></div><div><h2 className="font-semibold">Permission-first by design</h2><p className="mt-2 text-sm leading-6 text-slate-400">Plugin actions are allowlisted on the server, input is schema-validated, and requests require an authenticated SAMURA session. External connectors remain unavailable until their OAuth and token lifecycle are implemented.</p></div></div></section>
+      <section aria-labelledby="drive-heading" className="mt-6 rounded-3xl border border-white/15 bg-white/[0.03] p-5 sm:p-7">
+        <div className="flex flex-wrap items-center gap-2"><h2 id="drive-heading" className="font-semibold">Google Drive account</h2><span className={"rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider " + (driveConnected ? "bg-teal-200/10 text-teal-200" : "bg-white/5 text-slate-400")}>{driveConnected ? "Connected" : driveSetup ? "Setup required" : "Not connected"}</span></div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Uses the non-sensitive drive.file scope: SAMURA only sees files it creates or you open with it, never your whole Drive.</p>
+        {driveConnected ? <div className="mt-4">{driveFiles.length > 0 ? <ul className="space-y-2">{driveFiles.map(f => <li key={f.id} className="text-sm">{f.webViewLink ? <a href={f.webViewLink} target="_blank" rel="noreferrer" className="text-teal-200 hover:text-white">{f.name}</a> : f.name}</li>)}</ul> : <p className="text-sm text-slate-500">No SAMURA-accessible Drive files yet.</p>}<button onClick={() => void disconnectOAuth("google-drive")} className="mt-4 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300">Disconnect Drive</button></div>
+        : driveSetup ? <p className="mt-3 text-sm text-slate-500">Waiting on Google OAuth credentials in the production environment.</p>
+        : <a href="/api/connectors/google-drive/authorize" className="mt-4 inline-flex min-h-[48px] items-center rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e]">Connect Google Drive</a>}
+        {driveNotice && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-slate-300">{driveNotice}</p>}
+      </section>
+
+      <section aria-labelledby="slack-heading" className="mt-6 rounded-3xl border border-white/15 bg-white/[0.03] p-5 sm:p-7">
+        <div className="flex flex-wrap items-center gap-2"><h2 id="slack-heading" className="font-semibold">Slack account</h2><span className={"rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider " + (slackConnected ? "bg-teal-200/10 text-teal-200" : "bg-white/5 text-slate-400")}>{slackConnected ? "Connected" : slackSetup ? "Setup required" : "Not connected"}</span></div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Search messages you can already see, with your own Slack user token. SAMURA never posts as you.</p>
+        {slackConnected ? <div className="mt-4"><form onSubmit={searchSlack} className="flex flex-col gap-3 sm:flex-row"><label className="sr-only" htmlFor="slack-query">Search Slack messages</label><input id="slack-query" value={slackQuery} onChange={e => setSlackQuery(e.target.value)} placeholder="Search Slack messages" className="min-h-[48px] flex-1 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none focus:border-teal-200/40"/><button disabled={!slackQuery.trim()} className="min-h-[48px] rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">Search</button></form>
+        {slackMatches.length > 0 && <ul className="mt-4 space-y-3">{slackMatches.map((m, i) => <li key={i} className="rounded-2xl border border-white/10 bg-black/20 p-4 text-sm"><p className="text-xs text-slate-500">#{m.channel ?? "channel"} · {m.username ?? "user"}</p><p className="mt-1 leading-6 text-slate-300">{m.text}</p>{m.permalink && <a href={m.permalink} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs text-teal-200">Open in Slack</a>}</li>)}</ul>}
+        <button onClick={() => void disconnectOAuth("slack")} className="mt-4 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300">Disconnect Slack</button></div>
+        : slackSetup ? <p className="mt-3 text-sm text-slate-500">Waiting on Slack OAuth credentials in the production environment.</p>
+        : <a href="/api/connectors/slack/authorize" className="mt-4 inline-flex min-h-[48px] items-center rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e]">Connect Slack</a>}
+        {slackNotice && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-slate-300">{slackNotice}</p>}
+      </section>
+
+      <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-7"><div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-200/10 text-teal-200"><ShieldCheck size={19}/></div><div><h2 className="font-semibold">Permission-first by design</h2><p className="mt-2 text-sm leading-6 text-slate-400">Plugin actions are allowlisted on the server, input is schema-validated, and requests require an authenticated SAMURA session. External connectors activate only when their OAuth credentials are configured; tokens are encrypted at rest and disconnect revokes where the provider supports it.</p></div></div></section>
     </div>
   </main>;
 }

@@ -36,10 +36,10 @@ export const connectorRegistry: ConnectorDefinition[] = [
     id: "vercel",
     name: "Vercel",
     category: "developer",
-    description: "Connect Vercel with your own API token to see your projects and deployments inside SAMURA. The token is encrypted at rest, never shown again, and you can disconnect at any time.",
+    description: "Connect Vercel with your own API token to see your projects inside SAMURA. The token is encrypted at rest, never shown again, and you can disconnect at any time.",
     status: "setup_required",
     auth: "token",
-    scopes: ["Vercel API token you create and can revoke", "read projects and deployments"],
+    scopes: ["Vercel API token you create and can revoke", "read projects"],
     actions: ["view_profile", "list_projects"],
   },
   {
@@ -56,21 +56,21 @@ export const connectorRegistry: ConnectorDefinition[] = [
     id: "google-drive",
     name: "Google Drive",
     category: "productivity",
-    description: "Connect files and documents after Google OAuth credentials and restricted Drive scopes are configured.",
+    description: "Connect Google Drive with the non-sensitive drive.file scope: SAMURA sees only files it creates or you open with it. Whole-Drive search is not requested.",
     status: "setup_required",
     auth: "oauth",
     scopes: ["drive.file"],
-    actions: ["search_files", "read_file"],
+    actions: ["list_accessible_files", "disconnect"],
   },
   {
     id: "slack",
     name: "Slack",
     category: "productivity",
-    description: "Prepare workspace search and messaging workflows after Slack OAuth and explicit workspace consent are configured.",
+    description: "Connect Slack with your own user token to search messages you can already see. SAMURA never posts as you.",
     status: "setup_required",
     auth: "oauth",
     scopes: ["search:read"],
-    actions: ["search_messages"],
+    actions: ["search_messages", "disconnect"],
   },
 ];
 
@@ -86,9 +86,13 @@ export function getConnectorRegistry() {
     process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32
   );
   const encryptionReady = Boolean(process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY && process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32);
-  return connectorRegistry.map((connector) => connector.id === "github"
-    ? { ...connector, status: githubConfigured ? "available" as const : "setup_required" as const }
-    : connector.id === "vercel"
-      ? { ...connector, status: encryptionReady ? "available" as const : "setup_required" as const }
-      : connector);
+  const driveConfigured = encryptionReady && Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const slackConfigured = encryptionReady && Boolean(process.env.SLACK_CLIENT_ID && process.env.SLACK_CLIENT_SECRET);
+  const availability: Record<string, boolean> = {
+    github: githubConfigured, vercel: encryptionReady,
+    "google-drive": driveConfigured, slack: slackConfigured,
+  };
+  return connectorRegistry.map((connector) => connector.id in availability
+    ? { ...connector, status: availability[connector.id] ? "available" as const : "setup_required" as const }
+    : connector);
 }

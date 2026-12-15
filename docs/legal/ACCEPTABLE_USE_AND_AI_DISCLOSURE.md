@@ -1,0 +1,99 @@
+# SAMURA AI Acceptable Use and AI Disclosure
+
+**Status: final-ready draft for Nigerian legal review. This is not legal advice and is not yet approved for publication.** Do not publish this version until the items in Appendix A are resolved and qualified Nigerian counsel has approved the final text and its relationship to the Terms of Service. Remove this status box and Appendix A from the published version.
+
+- Effective date: [EFFECTIVE DATE - insert on approval]
+- Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria [LEGAL REVIEW: confirm exact registered legal name and spelling]
+- Reports and questions: hello@nsos.top [CONFIRM: monitored mailbox before publication]
+
+This document supplements the SAMURA AI Terms of Service and Privacy Policy. It explains what you must not do with SAMURA and the limits of AI output that you accept when you use the service. [LEGAL REVIEW: confirm incorporation by reference, acceptance mechanics, and which document prevails on conflict.]
+
+## 1. Acceptable use rules
+
+You must not use SAMURA, its AI models, connectors, agent tools, scheduled tasks, or sharing links to:
+
+1. Break any applicable law or regulation, or help another person do so.
+2. Commit or facilitate fraud, phishing, credential theft, impersonation, deceptive endorsements, or unlawful surveillance.
+3. Access, expose, alter, or delete another person's account, workspace, conversations, files, repositories, projects, or connected accounts without their permission.
+4. Upload malware, exploit vulnerabilities, attack third-party systems, bypass SAMURA access controls or rate limits, or interfere with the availability or security of SAMURA or any provider.
+5. Infringe copyright, trademark, patent, privacy, publicity, confidentiality, or other rights, including by submitting content you have no right to submit or publishing output that infringes another person's rights.
+6. Create or distribute non-consensual intimate imagery, sexual content involving minors, or content that sexualises, endangers, or exploits a child in any way.
+7. Harass, threaten, defame, or discriminate against a person, or create content intended to incite violence or hatred.
+8. Impersonate a real person, or create synthetic voice, image, or video of a real person, without that person's consent and clear disclosure where the law requires it. Do not present AI output as a real recording, statement, endorsement, or event.
+9. Generate or use advice, code, or automation in a safety-critical or regulated context, such as medical diagnosis or treatment, legal filings, financial transactions, employment decisions, or infrastructure control, without independent review by a qualified person and compliance with the rules of that field.
+10. Evade the safety, usage, or content restrictions of SAMURA or its AI, search, hosting, or connector providers, including by prompt manipulation designed to obtain disallowed content or another user's data.
+11. Connect a GitHub account, Vercel token, Google Drive account, Slack workspace, or MCP server you are not authorised to use, direct SAMURA at repositories, projects, files, messages, or systems beyond your authority, or approve a connector write action you have not reviewed.
+12. Put passwords, private keys, payment data, or other secrets into prompts, documents, memories, file analysis, or scheduled task prompts. Connector tokens belong only in the connector settings provided for them.
+13. Use scheduled tasks or agent tools to generate spam, scrape or overload third-party sites, or run unattended activity that would breach these rules if done manually.
+14. Share a conversation link containing another person's personal data without a lawful basis, or keep sharing a link after you learn it exposes data it should not.
+
+## 2. Your responsibility for inputs
+
+You are responsible for the content you submit and for having the rights, permissions, and lawful basis to submit it. That includes text, documents, file contents, repository code, images, likenesses, and personal data about other people. Content you submit is sent to the providers described in the Privacy Policy to fulfil your request. Do not submit sensitive personal data, such as health, financial, biometric, or children's data, unless it is necessary, lawful, and you accept the provider processing described in the Privacy Policy. [LEGAL REVIEW: confirm whether sensitive data should be prohibited outright at launch and what warning the product must show.]
+
+Repository content, file content, web pages, search results, and MCP tool results are treated as untrusted data. They can contain errors or malicious instructions. SAMURA is designed not to follow instructions embedded in that content, but no safeguard is perfect. Review any proposed patch, document, or action before approving it.
+
+## 3. AI disclosure: how SAMURA answers
+
+SAMURA does not run its own foundation model at launch. Responses are generated by a third-party AI provider configured by the operator, currently Google Gemini for the launch deployment. The codebase also supports OpenAI, OpenRouter, and a locally hosted Ollama endpoint; only the configured provider receives a given request. [OPERATIONS: confirm the production provider and model before publication and keep this section accurate when the provider changes.]
+
+Depending on the feature, the provider receives your prompt and the context needed to answer, which can include recent conversation history, project or assistant instructions, saved memories or documents included in context, file text, repository file content, a scheduled task prompt, or an image prompt. Web research also sends your query to a search provider, currently Tavily or Google Gemini Search grounding where enabled, and source extracts may be sent to the AI provider to prepare a cited answer.
+
+We do not use your content to train a SAMURA-owned model. Provider retention and training practices are governed by our agreement and settings with the provider. We do not claim that a provider never retains prompts, never reviews them, or processes them only in a particular region unless the current contract and settings prove it. [LEGAL AND OPERATIONS REVIEW: verify Gemini tier and data-use settings in production before publication.]
+
+## 4. AI disclosure: limits of output
+
+AI output, including chat answers, research summaries, citations, images, document drafts, file analyses, code patches, and scheduled task results:
+
+- Can be inaccurate, incomplete, outdated, biased, offensive, insecure, or fabricated, including invented facts, sources, quotations, and line references.
+- Can be similar or identical to output generated for other users.
+- Is not legal, medical, financial, tax, employment, or other professional advice, and does not create a professional relationship.
+- Must be independently reviewed and, for code, tested before you rely on it, publish it, merge it, execute it, or deploy it.
+- May not be unique, non-infringing, or cleared for commercial use. You must check output against applicable law and third-party rights before publication or commercial use.
+- May reflect the limits of the sources and context supplied. A citation is a pointer to check, not proof that a claim is correct.
+
+Scheduled task results are generated without you present and saved to your workspace. Review them before acting on them. A failed, delayed, or skipped run does not mean the underlying task was completed in the real world.
+
+## 5. Connectors and automated actions
+
+Connectors extend what SAMURA can reach, so their permissions matter:
+
+- GitHub: the connection requests `read:user`, `user:email`, and `repo` scopes. The `repo` scope is broad and can reach private repositories you can access. SAMURA uses it for actions you initiate, such as listing and inspecting repositories, generating a patch, and, after your approval step, publishing a branch and pull request. Review every patch before approving publication, and review the pull request again in GitHub before merging.
+- Vercel: a token you paste has whatever power you gave it in Vercel. SAMURA uses it to verify the connection and list projects. Use the narrowest token available and revoke it in Vercel when you disconnect or delete your account, because SAMURA-side deletion does not revoke it at Vercel.
+- MCP: you choose the server, tool, arguments, and optional token for each request. The SAMURA server does not store the MCP token, but the MCP server receives the token and arguments. Only connect servers you trust, and assume a tool can do what its description and your token allow.
+
+- Google Drive, where enabled: only the per-file `drive.file` scope plus `openid` and `email`, with offline access. SAMURA can reach files it creates and files you open with it or pick for it, not your whole Drive. Do not connect a Drive account whose files you have no right to process.
+- Slack, where enabled: the `search:read` user scope, to search messages you can already see. Do not use Slack search through SAMURA to collect other people's messages beyond your authority or your workspace rules.
+
+Stored GitHub, Vercel, Google Drive, and Slack tokens, including refresh tokens where issued, are encrypted at rest in the SAMURA database with AES-256-GCM. Disconnecting deletes the stored credential; GitHub, Google Drive, and Slack disconnection also attempt revocation, with GitHub reporting whether it was confirmed.
+
+## 6. Reporting abuse, rights complaints, and safety concerns
+
+Email hello@nsos.top to report abuse, a safety concern, a privacy issue, or content that infringes your rights. Include enough detail to identify the content or account and the basis of your complaint. Do not include passwords or tokens in a report.
+
+We will review reports, preserve only the evidence needed, and may remove content, disable sharing links, restrict features, or suspend or terminate accounts that breach these rules, subject to applicable law. Where practicable we will tell the affected user what action was taken and how to appeal by email. [LEGAL REVIEW: confirm triage timelines, notice and appeal wording, copyright takedown process, and any duty to report illegal content to Nigerian authorities. Confirm the mailbox is monitored and an owner is named before publication.]
+
+## 7. Enforcement
+
+A breach of this document is a breach of the Terms of Service. Enforcement can include warnings, content or link removal, feature restriction, suspension, or termination, proportionate to the risk and subject to applicable law and mandatory consumer rights. Serious illegal activity may be reported to the appropriate authorities where required or permitted by law.
+
+## 8. Changes
+
+We will update the effective date when this document changes and give reasonable notice of material changes in the product or by email before they take effect, subject to applicable law.
+
+---
+
+## Appendix A. Items needing Nigerian legal review before public launch
+
+Remove this appendix before publication. Each item is a blocker unless counsel records why it is not.
+
+1. Contractual status: incorporation into the Terms, acceptance flow, precedence on conflict, and enforceability of each prohibition.
+2. Content rules: alignment with Nigerian law on cybercrime, defamation, hate speech, sexual content, child safety, impersonation and synthetic media, and any duty to report or remove illegal content.
+3. Regulated activity: whether legal, medical, financial, or other regulated use needs stronger restriction, disclaimers, or professional-use terms.
+4. AI transparency: disclosure duties for AI-generated content in Nigeria and any other launch market, including labelling of generated images and synthetic media.
+5. Provider truthfulness: production AI and search providers, Gemini tier data-use settings, retention and training claims, and update process when providers change.
+6. Connector warnings: adequacy of the GitHub `repo` scope warning, Vercel token warning, MCP trust warning, and approval-step design for write actions.
+7. Sensitive data: prohibition or conditions for health, financial, biometric, and children's data in prompts, files, and scheduled tasks.
+8. Reporting operation: monitored mailbox, named owner, triage and appeal process, evidence preservation, and copyright takedown procedure.
+9. Enforcement fairness: notice, appeal, suspension, and termination wording against consumer protection law.
+10. Consistency: no statement here may contradict the Privacy Policy, the Terms of Service, the Google consent screen, or the live product behaviour at launch.

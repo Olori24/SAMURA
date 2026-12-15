@@ -30,7 +30,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       return row ?? null;
     });
     if (!updated) return NextResponse.json({ error: "Scheduled task not found." }, { status: 404 });
-    return NextResponse.json({ scheduledTask: updated, runner: "records-only" }, noStore);
+    return NextResponse.json({ scheduledTask: updated, runner: "active" }, noStore);
   } catch { return unavailable("Could not update scheduled task."); }
 }
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
