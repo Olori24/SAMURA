@@ -116,10 +116,10 @@ export default function GitHubPublishPage() {
     finally { setPublishing(false); }
   }
 
-  if (isPending || loading) return <main className="samura-studio-shell grid min-h-screen place-items-center bg-[#080b12] text-slate-400">Loading GitHub workspace…</main>;
+  if (isPending || loading) return <main className="samura-studio-shell grid min-h-dvh place-items-center bg-[#080b12] text-slate-400">Loading GitHub workspace…</main>;
   if (!session?.user) return null;
 
-  return <main className="min-h-screen bg-[#080b12] px-4 py-8 text-white sm:px-8">
+  return <main className="min-h-dvh bg-[#080b12] px-4 py-8 text-white sm:px-8">
     <div className="mx-auto max-w-4xl">
       <Link href="/studio/connect" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to Connect</Link>
       <Link href="/studio/github-engine" className="ml-5 inline-flex items-center gap-2 text-sm text-teal-200 hover:text-white">Open AI engineering workspace <GitPullRequest size={15}/></Link>

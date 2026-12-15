@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  return <main className="samura-auth-shell flex min-h-screen items-center justify-center px-5 py-12">
+  return <main className="samura-auth-shell flex min-h-dvh items-center justify-center px-5 py-12">
     <div className="w-full max-w-md">
       <Link href="/" className="mb-10 flex items-center justify-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] text-[var(--accent)]"><AudioWaveform size={22}/></span><span className="font-[family-name:var(--font-space)] text-xl tracking-[0.2em]">SAMURA</span></Link>
       <section className="samura-auth-card rounded-3xl border border-white/10 bg-[var(--surface)] p-7 shadow-2xl sm:p-9">

@@ -202,3 +202,27 @@ button, input, textarea, select { font:inherit; }
 .samura-clerk-panel,.samura-clerk-panel *{pointer-events:auto}
 .samura-clerk-panel button,.samura-clerk-panel a,.samura-clerk-panel input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .samura-clerk-panel button{min-height:48px}
+
+/* Mobile-friendly system layer */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{max-width:100%;overflow-x:clip}
+body{overscroll-behavior-y:none}
+img,video,canvas,svg{max-width:100%}
+pre,table{max-width:100%}
+button,a,input,textarea,select{touch-action:manipulation}
+.samura-studio-shell{padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+.samura-auth-shell{min-height:100dvh;padding-top:max(2rem,env(safe-area-inset-top));padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+.samura-pwa{bottom:max(1rem,env(safe-area-inset-bottom));right:max(1rem,env(safe-area-inset-right));max-width:calc(100vw - 2rem)}
+@media (max-width:767px){
+  input,textarea,select{font-size:16px!important}
+  button,a[href]{min-height:44px}
+  .samura-sidebar{padding-top:max(1rem,env(safe-area-inset-top));padding-bottom:max(1rem,env(safe-area-inset-bottom));padding-left:max(1rem,env(safe-area-inset-left))}
+  .samura-topbar{padding-top:env(safe-area-inset-top)}
+  .samura-studio-nav{flex-wrap:wrap}
+  .samura-studio-shell article{min-height:0!important}
+  .samura-studio-shell h1{font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.12}
+  .samura-message .prose{overflow-wrap:anywhere}
+  .samura-message .prose table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .samura-composer-input{font-size:16px!important}
+  .samura-pwa{left:max(1rem,env(safe-area-inset-left));right:max(1rem,env(safe-area-inset-right))}
+}
