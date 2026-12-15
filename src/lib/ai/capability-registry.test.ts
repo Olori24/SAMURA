@@ -41,7 +41,7 @@ describe("SAMURA capability registry", () => {
     expect(result.find((item) => item.id === "data_analysis")?.description).toContain("CSV");
     expect(result.find((item) => item.id === "file_analysis")?.status).toBe("available");
     expect(result.find((item) => item.id === "voice")?.status).toBe("available");
-    for (const id of ["memory_projects", "agent_workflows"]) {
+    for (const id of ["agent_workflows"]) {
       expect(result.find((item) => item.id === id)?.status).toBe("planned");
     }
   });

@@ -98,15 +98,21 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
     },
     {
       id: "memory_projects",
-      name: "Memory and projects",
-      status: "planned",
-      description: "User-controlled memory and isolated project context.",
+      name: "Memory, projects and assistants",
+      status: input.runtimeConfigured ? "available" : "needs_configuration",
+      description: "User-controlled memory, projects, custom assistants, sharing, export and account deletion in Studio Workspace.",
+    },
+    {
+      id: "connectors",
+      name: "Connectors and tools",
+      status: input.runtimeConfigured ? "available" : "needs_configuration",
+      description: "GitHub and Vercel connectors, any public HTTPS MCP server, and built-in text tools in Studio Connect. Google Drive and Slack remain setup-gated.",
     },
     {
       id: "agent_workflows",
       name: "Agent workflows",
       status: "planned",
-      description: "Multi-step tasks using approved tools with reviewable actions.",
+      description: "Multi-step tasks using approved tools with reviewable actions. Scheduled tasks are records only; no runner yet.",
     },
   ];
 }

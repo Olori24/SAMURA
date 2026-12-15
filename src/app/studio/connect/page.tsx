@@ -27,6 +27,7 @@ const iconFor: Record<string, LucideIcon> = {
   vercel: Triangle,
   "google-drive": FileJson,
   slack: Slack,
+  mcp: Plug,
 };
 
 export default function ConnectPage() {
@@ -55,6 +56,10 @@ export default function ConnectPage() {
   const [vercelToken, setVercelToken] = useState("");
   const [vercelBusy, setVercelBusy] = useState(false);
   const [vercelNotice, setVercelNotice] = useState("");
+  const [mcpUrl, setMcpUrl] = useState("");
+  const [mcpToken, setMcpToken] = useState("");
+  const [mcpTool, setMcpTool] = useState("");
+  const [mcpArgs, setMcpArgs] = useState("{}");
 
   useEffect(() => {
     if (isPending) return;
@@ -171,6 +176,13 @@ export default function ConnectPage() {
     if (!selected) return;
     setRunning(true); setError(""); setResult("");
     try {
+      if (selected.id === "mcp") {
+        const response = await fetch("/api/connectors/mcp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serverUrl: mcpUrl, token: mcpToken || undefined, action, toolName: mcpTool || undefined, arguments: action === "call_tool" ? JSON.parse(mcpArgs || "{}") : undefined }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error ?? "MCP call failed.");
+        setResult(JSON.stringify(data.result, null, 2));
+        return;
+      }
       const response = await fetch("/api/connectors/execute", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -269,11 +281,16 @@ export default function ConnectPage() {
       {selected && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="plugin-title">
         <section className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/10 bg-[#0c111b] p-5 shadow-2xl sm:p-7">
           <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-200">SAMURA Connect</p><h2 id="plugin-title" className="mt-2 text-xl font-semibold">{selected.name}</h2></div><button onClick={()=>setSelected(null)} className="rounded-lg border border-white/10 px-3 py-1.5 text-sm text-slate-300">Close</button></div>
-          {selected.status === "available" && selected.id === "text-tools" ? <form onSubmit={runPlugin} className="mt-5 space-y-4">
+          {selected.status === "available" && (selected.id === "text-tools" || selected.id === "mcp") ? <form onSubmit={runPlugin} className="mt-5 space-y-4">
             <label className="block text-sm text-slate-300">Action<select value={action} onChange={e=>setAction(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#111722] px-3 py-3 text-sm text-white">{selected.actions.map(a=><option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}</select></label>
-            <label className="block text-sm text-slate-300">Input<textarea value={input} onChange={e=>setInput(e.target.value)} required maxLength={20000} rows={6} placeholder={action==="format_json" ? '{"name":"SAMURA","plugins":["text tools"]}' : "Paste text to analyze…"} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm leading-6 text-white outline-none focus:border-teal-200/40"/></label>
-            <button disabled={running || !input.trim()} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">{running ? "Running…" : <><Code2 size={15}/> Run plugin action</>}</button>
-          </form> : selected.id === "github" ? <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> GitHub OAuth configuration not detected</p><p className="mt-2 text-sm leading-6 text-slate-400">The GitHub connection flow is implemented, including OAuth authorization, state validation, encrypted token storage, public repository listing, and disconnect handling. This environment is not reporting all required OAuth settings as configured. Verify GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and SAMURA_CONNECTOR_ENCRYPTION_KEY in Vercel Production, then redeploy. Do not paste secrets into this page.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div> : <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> External OAuth setup required</p><p className="mt-2 text-sm leading-6 text-slate-400">This integration is listed for planning only. It is not connected, and no external action can run yet. Before enabling it, SAMURA needs registered OAuth credentials, redirect URI configuration, encrypted token storage, scope consent, and revocation handling.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div>}
+            {selected.id === "mcp" ? <>
+              <label className="block text-sm text-slate-300">MCP server URL<input value={mcpUrl} onChange={e=>setMcpUrl(e.target.value)} required placeholder="https://example.com/mcp" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white outline-none focus:border-teal-200/40"/></label>
+              <label className="block text-sm text-slate-300">Bearer token (optional, never stored)<input type="password" autoComplete="off" value={mcpToken} onChange={e=>setMcpToken(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white outline-none focus:border-teal-200/40"/></label>
+              {action === "call_tool" && <><label className="block text-sm text-slate-300">Tool name<input value={mcpTool} onChange={e=>setMcpTool(e.target.value)} required className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white outline-none focus:border-teal-200/40"/></label>
+              <label className="block text-sm text-slate-300">Arguments (JSON)<textarea value={mcpArgs} onChange={e=>setMcpArgs(e.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white outline-none focus:border-teal-200/40"/></label></>}
+            </> : <label className="block text-sm text-slate-300">Input<textarea value={input} onChange={e=>setInput(e.target.value)} required maxLength={20000} rows={6} placeholder={action==="format_json" ? '{"name":"SAMURA","plugins":["text tools"]}' : "Paste text to analyze…"} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm leading-6 text-white outline-none focus:border-teal-200/40"/></label>}
+            <button disabled={running || (selected.id === "mcp" ? !mcpUrl.trim() : !input.trim())} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">{running ? "Running…" : <><Code2 size={15}/> Run plugin action</>}</button>
+          </form> : selected.id === "vercel" && selected.status === "available" ? <div className="mt-5 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="text-sm font-semibold text-teal-100">Vercel connector is available</p><p className="mt-2 text-sm leading-6 text-slate-400">Close this and use the Vercel account section below: paste a Vercel API token, SAMURA verifies and encrypts it, then lists your projects. Disconnect any time.</p><button onClick={()=>{setSelected(null); document.getElementById("vercel-heading")?.scrollIntoView({behavior:"smooth"});}} className="mt-4 rounded-xl bg-teal-200 px-4 py-2.5 text-sm font-bold text-[#07120e]">Go to Vercel connect</button></div> : selected.id === "github" ? <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> GitHub OAuth configuration not detected</p><p className="mt-2 text-sm leading-6 text-slate-400">The GitHub connection flow is implemented, including OAuth authorization, state validation, encrypted token storage, public repository listing, and disconnect handling. This environment is not reporting all required OAuth settings as configured. Verify GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and SAMURA_CONNECTOR_ENCRYPTION_KEY in Vercel Production, then redeploy. Do not paste secrets into this page.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div> : <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> External OAuth setup required</p><p className="mt-2 text-sm leading-6 text-slate-400">This integration is listed for planning only. It is not connected, and no external action can run yet. Before enabling it, SAMURA needs registered OAuth credentials, redirect URI configuration, encrypted token storage, scope consent, and revocation handling.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div>}
           {error && <p role="alert" className="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-sm text-amber-100">{error}</p>}
           {result && <div className="mt-4 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-100"><CheckCircle2 size={16}/> Action completed</p><pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-300">{result}</pre></div>}
         </section>
