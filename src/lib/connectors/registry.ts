@@ -20,7 +20,7 @@ export const connectorRegistry: ConnectorDefinition[] = [
     status: "available",
     auth: "none",
     scopes: ["process submitted text only"],
-    actions: ["word_count", "character_count", "format_json"],
+    actions: ["word_count", "character_count", "format_json", "extract_urls", "extract_emails", "slugify", "sha256"],
   },
   {
     id: "github",
@@ -41,6 +41,16 @@ export const connectorRegistry: ConnectorDefinition[] = [
     auth: "token",
     scopes: ["Vercel API token you create and can revoke", "read projects and deployments"],
     actions: ["view_profile", "list_projects"],
+  },
+  {
+    id: "mcp",
+    name: "MCP servers",
+    category: "developer",
+    description: "Connect any public HTTPS Model Context Protocol server: list its tools and call them from SAMURA. Your token is used for the request only and is not stored.",
+    status: "available",
+    auth: "token",
+    scopes: ["MCP server URL you provide", "optional bearer token, request-only, never stored"],
+    actions: ["list_tools", "call_tool"],
   },
   {
     id: "google-drive",

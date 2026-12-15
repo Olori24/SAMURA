@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { connectorRegistry, getConnector } from "./registry";
 
 describe("SAMURA connector registry", () => {
-  it("exposes the built-in text tools plugin as the only immediately available connector", () => {
+  it("exposes text tools and MCP as immediately available connectors", () => {
     const available = connectorRegistry.filter((connector) => connector.status === "available");
-    expect(available.map((connector) => connector.id)).toEqual(["text-tools"]);
+    expect(available.map((connector) => connector.id)).toEqual(["text-tools", "mcp"]);
     expect(available[0]?.auth).toBe("none");
   });
 
