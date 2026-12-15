@@ -41,9 +41,7 @@ describe("SAMURA capability registry", () => {
     expect(result.find((item) => item.id === "data_analysis")?.description).toContain("CSV");
     expect(result.find((item) => item.id === "file_analysis")?.status).toBe("available");
     expect(result.find((item) => item.id === "voice")?.status).toBe("available");
-    for (const id of ["agent_workflows"]) {
-      expect(result.find((item) => item.id === id)?.status).toBe("planned");
-    }
+    expect(result.find((item) => item.id === "agent_workflows")?.status).toBe("available");
   });
 
   it("reports web research as available only when the search service is configured", () => {

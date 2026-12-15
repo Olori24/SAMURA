@@ -21,8 +21,9 @@ const envSchema = z.object({
   SAMURA_IMAGE_MODEL: z.string().min(1).default("gpt-image-1"),
   SAMURA_GEMINI_IMAGE_MODEL: z.string().min(1).default("gemini-nano-banana-2.1"),
   SAMURA_WEB_SEARCH_API_KEY: optionalSecret,
-  // Gemini Search grounding can incur per-query charges; keep disabled until an admin opts in.
-  SAMURA_GEMINI_GROUNDING_ENABLED: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
+  // Gemini Search grounding: on by default when GEMINI_API_KEY is set (free monthly
+  // search allowance applies); set explicitly to "false" to disable.
+  SAMURA_GEMINI_GROUNDING_ENABLED: z.enum(["true", "false"]).default("true").transform(value => value === "true"),
   OPENROUTER_API_KEY: optionalSecret,
   SAMURA_OPENROUTER_MODEL: z.string().min(1).default("openrouter/free"),
   GEMINI_API_KEY: optionalSecret,
