@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { decryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 
@@ -11,7 +10,7 @@ export const runtime = "nodejs";
 type GitHubUser = { login: string; name: string | null; avatar_url: string; html_url: string };
 
 async function getAccount() {
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return { response: NextResponse.json({ error: "Authentication required." }, { status: 401 }) };
   const [account] = await getDb().select({
     id: accounts.id, accessToken: accounts.accessToken, scope: accounts.scope,

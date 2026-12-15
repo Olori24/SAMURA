@@ -1,9 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { decryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 
@@ -27,7 +26,7 @@ const noStore = { "Cache-Control": "private, no-store, max-age=0", "Vary": "Cook
 
 export async function GET() {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503, headers: noStore });
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: noStore });
   const [account] = await getDb().select({ accessToken: accounts.accessToken, scope: accounts.scope }).from(accounts)
     .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, githubProviderId()))).limit(1);

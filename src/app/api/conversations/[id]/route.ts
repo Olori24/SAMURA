@@ -1,9 +1,8 @@
 import { and, desc, eq, lt, or, sql } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { conversations, messages } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
@@ -17,7 +16,7 @@ const updateSchema = z.object({
 }).strict().refine((value) => value.title !== undefined || value.archived !== undefined);
 
 async function currentUser() {
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   return session?.user ?? null;
 }
 

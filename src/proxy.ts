@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { isClerkConfigured } from "@/lib/clerk-config";
 
 function configuredPostHogOrigin(): string | null {
   const configuredHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
@@ -22,6 +24,12 @@ function createContentSecurityPolicy(nonce: string): string {
   ]);
   const posthogOrigin = configuredPostHogOrigin();
   if (posthogOrigin) connectSources.add(posthogOrigin);
+  const clerk = isClerkConfigured();
+  if (clerk) {
+    connectSources.add("https://*.clerk.accounts.dev");
+    connectSources.add("https://*.clerk.com");
+    connectSources.add("https://clerk-telemetry.com");
+  }
 
   return [
     "default-src 'self'",
@@ -32,13 +40,14 @@ function createContentSecurityPolicy(nonce: string): string {
     "img-src 'self' data: https:",
     "font-src 'self' data: https:",
     "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${clerk ? " https://*.clerk.accounts.dev https://*.clerk.com" : ""}`,
     `connect-src ${Array.from(connectSources).join(" ")}`,
+    ...(clerk ? ["frame-src https://*.clerk.accounts.dev https://*.clerk.com", "worker-src 'self' blob:"] : []),
     "upgrade-insecure-requests",
   ].join("; ");
 }
 
-export function proxy(request: NextRequest) {
+function cspProxy(request: NextRequest) {
   const nonce = randomBytes(16).toString("base64");
   const contentSecurityPolicy = createContentSecurityPolicy(nonce);
 
@@ -53,6 +62,13 @@ export function proxy(request: NextRequest) {
   });
   response.headers.set("Content-Security-Policy", contentSecurityPolicy);
   return response;
+}
+
+// Clerk middleware runs only when Clerk keys are configured; otherwise the
+// CSP proxy alone serves, exactly as before.
+const withClerk = clerkMiddleware((_auth, request) => cspProxy(request));
+export function proxy(request: NextRequest, event: Parameters<typeof withClerk>[1]) {
+  return isClerkConfigured() ? withClerk(request, event) : cspProxy(request);
 }
 
 export const config = {

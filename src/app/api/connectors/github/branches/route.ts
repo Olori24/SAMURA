@@ -1,10 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { decryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
@@ -50,7 +49,7 @@ async function github<T>(token: string, path: string): Promise<T> {
 
 export async function POST(request: Request) {
   if (!isRuntimeConfigured()) return json({ error: "SAMURA is not configured yet." }, 503);
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return json({ error: "Authentication required." }, 401);
   const rate = await checkDistributedRateLimit("github-read:" + session.user.id, 30, 60_000);
   if (rate.unavailable) return json({ error: "Rate limiting is temporarily unavailable." }, 503);

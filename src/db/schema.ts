@@ -8,9 +8,11 @@ export const users = pgTable("user", {
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
   status: varchar("status", { length: 24 }).notNull().default("active"),
+  // Clerk identity linked to this local row; null for Better Auth-only users.
+  clerkUserId: text("clerk_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("user_email_unique").on(t.email)]);
+}, (t) => [uniqueIndex("user_email_unique").on(t.email), uniqueIndex("user_clerk_user_id_unique").on(t.clerkUserId)]);
 
 export const sessions = pgTable("session", {
   id: text("id").primaryKey(),

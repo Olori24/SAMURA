@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 
@@ -9,7 +8,7 @@ export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503 });
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return NextResponse.redirect(new URL("/login", request.url));
   const rate = await checkDistributedRateLimit("github-oauth-start:" + session.user.id, 5, 60_000);
   if (rate.unavailable) return NextResponse.json({ error: "Rate limiting is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });

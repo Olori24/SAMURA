@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import {
@@ -130,7 +129,7 @@ function retryAfter(error: unknown): string | undefined {
 export async function GET(request: Request) {
   if (!isRuntimeConfigured()) return json({ error: "SAMURA is not configured yet." }, 503);
 
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return json({ error: "Authentication required." }, 401);
 
   // Shared atomic limits protect across serverless instances; the edge/WAF

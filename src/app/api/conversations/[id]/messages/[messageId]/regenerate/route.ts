@@ -1,8 +1,7 @@
 import { and, asc, desc, eq, gt, lt, or } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { conversations, messages, usageRecords } from "@/db/schema";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
@@ -27,7 +26,7 @@ export async function POST(request: Request, context: {
   if (!isRuntimeConfigured()) {
     return NextResponse.json({ error: "Conversation service is not configured." }, { status: 503 });
   }
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   const user = session?.user;
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 

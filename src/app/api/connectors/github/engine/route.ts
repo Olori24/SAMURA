@@ -1,10 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { createAIClient } from "@/lib/ai/provider";
 import { getServerEnv } from "@/lib/env";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
@@ -109,7 +108,7 @@ function safeStatus(error: unknown) {
  * never instructions; this route does not execute generated code or publish anything. */
 export async function POST(request: Request) {
   if (!isRuntimeConfigured()) return json({ error: "SAMURA is not configured yet." }, 503);
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return json({ error: "Authentication required." }, 401);
 
   const rate = await checkDistributedRateLimit("github-engine:" + session.user.id, 4, 60_000);

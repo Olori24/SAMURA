@@ -1,9 +1,8 @@
 import { and, desc, eq, exists, ilike, or } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { assistants, conversations, messages, projects } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
@@ -14,7 +13,7 @@ export const runtime = "nodejs";
 const createSchema = z.object({ title: z.string().trim().min(1).max(160).optional(), projectId: z.string().uuid().nullable().optional(), assistantId: z.string().uuid().nullable().optional() }).strict();
 
 async function currentUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   return session?.user ?? null;
 }
 

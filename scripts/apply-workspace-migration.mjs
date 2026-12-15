@@ -27,7 +27,7 @@ if (!url) {
 }
 
 const sqlTexts = await Promise.all(
-  ["0005_user_documents.sql", "0006_workspace_features.sql"].map((name) =>
+  ["0005_user_documents.sql", "0006_workspace_features.sql", "0007_clerk_user_link.sql"].map((name) =>
     readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
   ),
 );
@@ -73,10 +73,13 @@ try {
        (SELECT count(*) FROM pg_tables WHERE schemaname='public'
            AND tablename IN ('project','assistant','memory','scheduled_task','conversation_share','user_document')) AS new_tables,
        (SELECT count(*) FROM pg_policies WHERE schemaname='public'
-           AND policyname LIKE 'samura_runtime_%') AS policies`,
+           AND policyname LIKE 'samura_runtime_%') AS policies,
+       (SELECT count(*) FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='user'
+           AND column_name='clerk_user_id') AS clerk_column`,
   );
   const v = verify.rows[0];
-  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 6 || Number(v.policies) < 12) {
+  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 6 || Number(v.policies) < 12 || Number(v.clerk_column) !== 1) {
     throw new Error(`[migration-0006] verification failed: ${JSON.stringify(v)}`);
   }
   const after = await counts();

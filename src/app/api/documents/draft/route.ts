@@ -1,7 +1,6 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
 import { createAIClient } from "@/lib/ai/provider";
@@ -20,7 +19,7 @@ const draftSchema = z.object({
 
 export async function POST(request: Request) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet. Add database and authentication settings." }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: { "Cache-Control": "no-store" } });
 
   const env = getServerEnv();

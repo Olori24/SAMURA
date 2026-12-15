@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { messages, conversations } from "@/db/schema";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
@@ -16,7 +15,7 @@ export async function DELETE(_request: Request, context: {
     return NextResponse.json({ error: "Conversation service is not configured." }, { status: 503 });
   }
 
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   const user = session?.user;
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
