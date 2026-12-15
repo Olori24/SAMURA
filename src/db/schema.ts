@@ -48,9 +48,33 @@ export const verifications = pgTable("verification", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("verification_identifier_idx").on(t.identifier)]);
 
+export const projects = pgTable("project", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: text("description").notNull().default(""),
+  instructions: text("instructions").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("project_owner_updated_idx").on(t.userId, t.updatedAt),
+  check("project_name_check", sql`length(trim(${t.name})) BETWEEN 1 AND 120`)]);
+
+export const assistants = pgTable("assistant", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: text("description").notNull().default(""),
+  instructions: text("instructions").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("assistant_owner_updated_idx").on(t.userId, t.updatedAt),
+  check("assistant_name_check", sql`length(trim(${t.name})) BETWEEN 1 AND 120`)]);
+
 export const conversations = pgTable("conversation", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+  assistantId: uuid("assistant_id").references(() => assistants.id, { onDelete: "set null" }),
   title: varchar("title", { length: 160 }).notNull().default("New conversation"),
   archived: boolean("archived").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -110,3 +134,40 @@ export const userDocuments = pgTable("user_document", {
   check("user_document_format_check", sql`${t.format} IN ('markdown', 'text')`),
   check("user_document_title_check", sql`length(trim(${t.title})) BETWEEN 1 AND 120`),
 ]);
+
+export const memories = pgTable("memory", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("memory_owner_updated_idx").on(t.userId, t.updatedAt),
+  check("memory_content_check", sql`length(trim(${t.content})) BETWEEN 1 AND 2000`)]);
+
+export const scheduledTasks = pgTable("scheduled_task", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: varchar("title", { length: 160 }).notNull(),
+  prompt: text("prompt").notNull(),
+  intervalMinutes: integer("interval_minutes").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull(),
+  lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("scheduled_task_owner_next_idx").on(t.userId, t.nextRunAt),
+  check("scheduled_task_interval_check", sql`${t.intervalMinutes} BETWEEN 15 AND 43200`),
+  check("scheduled_task_title_check", sql`length(trim(${t.title})) BETWEEN 1 AND 160`)]);
+
+export const conversationShares = pgTable("conversation_share", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  conversationId: uuid("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("conversation_share_token_unique").on(t.tokenHash),
+  index("conversation_share_owner_idx").on(t.userId, t.conversationId),
+  check("conversation_share_token_check", sql`length(${t.tokenHash}) = 64`)]);
