@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download, Smartphone, ExternalLink } from "lucide-react";
+import { Download, Smartphone, ExternalLink, X } from "lucide-react";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }> };
 
@@ -11,6 +11,8 @@ export default function PwaInstall() {
   const [android, setAndroid] = useState(false);
   const [help, setHelp] = useState(false);
   const [chromeIntent, setChromeIntent] = useState("");
+  const [dismissed, setDismissed] = useState(false);
+  const [installedHidden, setInstalledHidden] = useState(false);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -21,6 +23,7 @@ export default function PwaInstall() {
     // client sync initializes the install guidance from the actual device.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInstalled(standalone);
+    try { const until = Number(localStorage.getItem("samura-pwa-dismissed-until") || 0); if (until > Date.now()) setDismissed(true); } catch { /* storage unavailable */ }
     setIos(isIos);
     setAndroid(isAndroid);
     setChromeIntent(`intent://${window.location.host}${window.location.pathname}#Intent;scheme=https;package=com.android.chrome;end`);
@@ -45,8 +48,21 @@ export default function PwaInstall() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!installed) return;
+    const t = setTimeout(() => setInstalledHidden(true), 3500);
+    return () => clearTimeout(t);
+  }, [installed]);
+
+  function dismiss() {
+    setDismissed(true);
+    try { localStorage.setItem("samura-pwa-dismissed-until", String(Date.now() + 14 * 24 * 60 * 60 * 1000)); } catch { /* storage unavailable */ }
+  }
+
+  if (dismissed) return null;
   if (installed) {
-    return <span className="inline-flex items-center gap-2 text-sm text-[var(--accent)]"><Smartphone size={16} /> SAMURA app installed</span>;
+    if (installedHidden) return null;
+    return <span className="inline-flex items-center gap-2 text-xs text-[var(--accent)]"><Smartphone size={14} /> SAMURA app installed<button type="button" onClick={() => setInstalledHidden(true)} aria-label="Dismiss" className="rounded-full p-1 text-slate-400 hover:text-white"><X size={13} /></button></span>;
   }
 
   async function install() {
@@ -64,9 +80,12 @@ export default function PwaInstall() {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      <button onClick={install} className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--accent)]/40 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)]/10" aria-label="Install SAMURA AI app">
-        <Download size={17} /> {promptEvent ? "Install SAMURA AI" : "Install app"}
-      </button>
+      <span className="inline-flex items-center gap-1">
+        <button onClick={install} className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--accent)]/40 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)]/10" aria-label="Install SAMURA AI app">
+          <Download size={15} /> {promptEvent ? "Install SAMURA AI" : "Install app"}
+        </button>
+        <button type="button" onClick={dismiss} aria-label="Dismiss install prompt" className="rounded-full p-1.5 text-slate-400 hover:text-white"><X size={14} /></button>
+      </span>
       {help && (
         <div role="status" className="max-w-xs space-y-2 rounded-xl border border-white/10 bg-[#080b12] p-3 text-center text-xs leading-5 text-slate-300 shadow-xl">
           {ios ? (
