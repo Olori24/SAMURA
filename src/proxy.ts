@@ -36,7 +36,7 @@ function createContentSecurityPolicy(nonce: string): string {
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'none'",
-    "form-action 'self' https://github.com",
+    `form-action 'self' https://github.com${clerk ? " https://accounts.google.com https://*.clerk.accounts.dev https://*.clerk.com" : ""}`,
     "img-src 'self' data: https:",
     "font-src 'self' data: https:",
     "style-src 'self' 'unsafe-inline'",
