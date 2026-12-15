@@ -17,7 +17,10 @@ CREATE INDEX IF NOT EXISTS user_document_owner_updated_idx
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_document TO samura_runtime;
 ALTER TABLE public.user_document ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_document FORCE ROW LEVEL SECURITY;
-CREATE POLICY samura_runtime_user_document_isolation ON public.user_document
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_user_document_isolation ON public.user_document
   FOR ALL TO samura_runtime
-  USING (user_id = NULLIF(current_setting('app.user_id', true), ''))
-  WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
+  USING (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))
+  WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
