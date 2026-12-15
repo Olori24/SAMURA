@@ -243,3 +243,14 @@ button,a,input,textarea,select{touch-action:manipulation}
   .samura-message>div:nth-child(2){max-width:84%;padding:10px 13px}
   .samura-message[data-role="user"]>div:nth-child(2){max-width:82%}
 }
+
+/* Compact mobile composer + topbar (screenshot fix) */
+@media (max-width:767px){
+  .samura-topbar{height:56px;padding-inline:10px;gap:6px}
+  .samura-topbar button,.samura-topbar a{min-height:40px}
+  .samura-composer-dock{padding-inline:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .samura-composer{border-radius:24px}
+  .samura-composer-input{min-height:40px!important;max-height:120px}
+  .samura-composer-actions button{min-height:40px}
+  .samura-pwa{left:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-width:calc(100vw - 20px)}
+}
