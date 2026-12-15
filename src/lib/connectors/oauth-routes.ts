@@ -1,0 +1,112 @@
+import "server-only";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { NextResponse } from "next/server";
+import { getSession } from "@/lib/session";
+import { isRuntimeConfigured } from "@/lib/runtime-config";
+import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
+import {
+  OAUTH_PROVIDERS, authorizeUrl, callbackUrl, oauthConfigured, storeOAuthToken,
+  type OAuthProviderId,
+} from "@/lib/connectors/oauth-providers";
+
+export async function oauthAuthorize(id: OAuthProviderId, request: Request) {
+  const cfg = OAUTH_PROVIDERS[id];
+  if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503 });
+  const session = await getSession().catch(() => null);
+  if (!session?.user) return NextResponse.redirect(new URL("/login", request.url));
+  const rate = await checkDistributedRateLimit(`${id}-oauth-start:` + session.user.id, 5, 60_000);
+  if (rate.unavailable) return NextResponse.json({ error: "Rate limiting is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  if (!rate.allowed) return NextResponse.json({ error: "Too many connection attempts. Wait a minute and try again." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds), "Cache-Control": "no-store" } });
+  if (!oauthConfigured(id)) {
+    return NextResponse.redirect(new URL(`/studio/connect?${cfg.resultParam}=setup_required`, request.url));
+  }
+  const state = randomBytes(32).toString("hex");
+  const response = NextResponse.redirect(authorizeUrl(id, state));
+  response.cookies.set(cfg.stateCookie, state, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
+    path: cfg.cookiePath, maxAge: 600,
+  });
+  return response;
+}
+
+export async function oauthCallback(id: OAuthProviderId, request: Request) {
+  const cfg = OAUTH_PROVIDERS[id];
+  const url = new URL(request.url);
+  const clear = (response: NextResponse) => {
+    response.cookies.set(cfg.stateCookie, "", {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
+      path: cfg.cookiePath, maxAge: 0,
+    });
+    return response;
+  };
+  const fail = (reason: string) => clear(NextResponse.redirect(
+    new URL(`/studio/connect?${cfg.resultParam}=` + encodeURIComponent(reason), url.origin),
+  ));
+  if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503 });
+
+  const state = url.searchParams.get("state") ?? "";
+  const cookieState = request.headers.get("cookie")?.split(";").map(v => v.trim())
+    .find(v => v.startsWith(cfg.stateCookie + "="))?.slice(cfg.stateCookie.length + 1) ?? "";
+  const validState = state.length === 64 && cookieState.length === 64
+    && timingSafeEqual(Buffer.from(state), Buffer.from(cookieState));
+  if (!validState) return fail("invalid_state");
+  if (url.searchParams.has("error")) return fail("cancelled");
+
+  const session = await getSession().catch(() => null);
+  if (!session?.user) return clear(NextResponse.redirect(new URL("/login", url.origin)));
+  const code = url.searchParams.get("code");
+  if (!code || !oauthConfigured(id)) return fail("setup_required");
+
+  try {
+    if (id === "google-drive") {
+      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code, client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+          client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+          redirect_uri: callbackUrl(id), grant_type: "authorization_code",
+        }),
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      if (!tokenResponse.ok) return fail("token_exchange_failed");
+      const token = await tokenResponse.json() as {
+        access_token?: string; refresh_token?: string; scope?: string; expires_in?: number;
+      };
+      if (!token.access_token) return fail("token_exchange_failed");
+      const about = await fetch("https://www.googleapis.com/drive/v3/about?fields=user", {
+        headers: { Authorization: "Bearer " + token.access_token },
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      const user = about.ok ? (await about.json() as { user?: { permissionId?: string; emailAddress?: string } }).user : undefined;
+      await storeOAuthToken(session.user.id, id, {
+        accountId: user?.permissionId ?? user?.emailAddress ?? session.user.id,
+        accessToken: token.access_token, refreshToken: token.refresh_token ?? null,
+        scope: token.scope ?? null, expiresInSeconds: token.expires_in ?? null,
+      });
+    } else {
+      const tokenResponse = await fetch("https://slack.com/api/oauth.v2.access", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code, client_id: process.env.SLACK_CLIENT_ID ?? "",
+          client_secret: process.env.SLACK_CLIENT_SECRET ?? "",
+          redirect_uri: callbackUrl(id),
+        }),
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      if (!tokenResponse.ok) return fail("token_exchange_failed");
+      const token = await tokenResponse.json() as {
+        ok?: boolean; team?: { id?: string };
+        authed_user?: { id?: string; access_token?: string; scope?: string };
+      };
+      const userToken = token.authed_user?.access_token;
+      if (!token.ok || !userToken) return fail("token_exchange_failed");
+      await storeOAuthToken(session.user.id, id, {
+        accountId: `${token.team?.id ?? "team"}:${token.authed_user?.id ?? "user"}`,
+        accessToken: userToken, scope: token.authed_user?.scope ?? null,
+      });
+    }
+  } catch {
+    return fail("token_exchange_failed");
+  }
+  return clear(NextResponse.redirect(new URL(`/studio/connect?${cfg.resultParam}=connected`, url.origin)));
+}

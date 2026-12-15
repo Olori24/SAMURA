@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { accounts } from "@/db/schema";
+import { decryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import {
@@ -84,9 +88,10 @@ async function readBoundedJson<T>(response: Response, maxBytes: number): Promise
   return JSON.parse(text) as T;
 }
 
-async function githubGet<T>(path: string, maxResponseBytes = 8_000_000): Promise<T> {
+async function githubGet<T>(path: string, maxResponseBytes = 8_000_000, token?: string): Promise<T> {
   const response = await fetch("https://api.github.com" + path, {
     headers: {
+      ...(token ? { Authorization: "Bearer " + token } : {}),
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
     },
@@ -160,11 +165,20 @@ export async function GET(request: Request) {
     return json({ error: "Invalid repository file path." }, 400);
   }
 
+  // Use the owner's connected GitHub token when present so private
+  // repositories they can access are inspectable; public repos work without.
+  let token: string | undefined;
+  try {
+    const [account] = await getDb().select({ accessToken: accounts.accessToken }).from(accounts)
+      .where(and(eq(accounts.userId, session.user.id), eq(accounts.providerId, githubProviderId()))).limit(1);
+    if (account?.accessToken) token = decryptConnectorToken(account.accessToken);
+  } catch { token = undefined; }
+
   try {
     const encodedRepo = repository.split("/").map(encodeURIComponent).join("/");
-    const repo = await githubGet<GitHubRepository>("/repos/" + encodedRepo, 256_000);
+    const repo = await githubGet<GitHubRepository>("/repos/" + encodedRepo, 256_000, token);
 
-    if (repo.private !== false) return json({ error: "This read-only inspector supports public repositories only." }, 403);
+    if (repo.private !== false && !token) return json({ error: "This repository is private. Connect GitHub in Studio Connect to inspect repositories you can access." }, 403);
     if (
       typeof repo.full_name !== "string" ||
       repo.full_name.toLowerCase() !== repository.toLowerCase() ||
@@ -181,7 +195,7 @@ export async function GET(request: Request) {
         "/repos/" + encodedRepo + "/contents/" +
         filePath.split("/").map(encodeURIComponent).join("/") +
         "?ref=" + encodeURIComponent(repo.default_branch),
-        300_000,
+        300_000, token,
       );
       if (file.type !== "file" || !Number.isSafeInteger(file.size) || file.size > 200_000) {
         return json({ error: "This file is not a supported regular file or exceeds the 200 KB inspection limit." }, 413);
@@ -201,6 +215,7 @@ export async function GET(request: Request) {
 
     const tree = await githubGet<GitHubTree>(
       "/repos/" + encodedRepo + "/git/trees/" + encodeURIComponent(repo.default_branch) + "?recursive=1",
+      8_000_000, token,
     );
     if (!Array.isArray(tree.tree)) return json({ error: "GitHub returned an invalid repository inventory." }, 502);
 

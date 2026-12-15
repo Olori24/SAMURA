@@ -106,13 +106,13 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       id: "connectors",
       name: "Connectors and tools",
       status: input.runtimeConfigured ? "available" : "needs_configuration",
-      description: "GitHub and Vercel connectors, any public HTTPS MCP server, and built-in text tools in Studio Connect. Google Drive and Slack remain setup-gated.",
+      description: "GitHub and Vercel connectors, any public HTTPS MCP server, and built-in text tools in Studio Connect. Google Drive (drive.file) and Slack (search) activate when their OAuth credentials are configured.",
     },
     {
       id: "agent_workflows",
       name: "Agent workflows",
       status: input.runtimeConfigured ? "available" : "needs_configuration",
-      description: "Multi-step agent in Studio Agent: plans, runs cited web search and reads your workspace; writes stop for your approval. Scheduled tasks are records only; no runner yet.",
+      description: "Multi-step agent in Studio Agent: plans, runs cited web search and reads your workspace; writes stop for your approval. Scheduled tasks run for real: daily cron plus catch-up on workspace open, results saved as documents.",
     },
   ];
 }

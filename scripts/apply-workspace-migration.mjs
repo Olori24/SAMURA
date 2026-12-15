@@ -27,7 +27,7 @@ if (!url) {
 }
 
 const sqlTexts = await Promise.all(
-  ["0005_user_documents.sql", "0006_workspace_features.sql", "0007_clerk_user_link.sql"].map((name) =>
+  ["0005_user_documents.sql", "0006_workspace_features.sql", "0007_clerk_user_link.sql", "0008_scheduled_task_runs.sql"].map((name) =>
     readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
   ),
 );
@@ -76,10 +76,12 @@ try {
            AND policyname LIKE 'samura_runtime_%') AS policies,
        (SELECT count(*) FROM information_schema.columns
          WHERE table_schema='public' AND table_name='user'
-           AND column_name='clerk_user_id') AS clerk_column`,
+           AND column_name='clerk_user_id') AS clerk_column,
+       (SELECT count(*) FROM pg_tables WHERE schemaname='public'
+           AND tablename='scheduled_task_run') AS run_table`,
   );
   const v = verify.rows[0];
-  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 6 || Number(v.policies) < 12 || Number(v.clerk_column) !== 1) {
+  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 6 || Number(v.policies) < 12 || Number(v.clerk_column) !== 1 || Number(v.run_table) !== 1) {
     throw new Error(`[migration-0006] verification failed: ${JSON.stringify(v)}`);
   }
   const after = await counts();
