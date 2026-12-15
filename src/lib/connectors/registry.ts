@@ -6,7 +6,7 @@ export type ConnectorDefinition = {
   category: "productivity" | "developer" | "utility";
   description: string;
   status: ConnectorStatus;
-  auth: "none" | "oauth";
+  auth: "none" | "oauth" | "token";
   scopes: string[];
   actions: string[];
 };
@@ -31,6 +31,16 @@ export const connectorRegistry: ConnectorDefinition[] = [
     auth: "oauth",
     scopes: ["read:user", "user:email", "repo"],
     actions: ["view_profile", "list_authorized_repositories", "inspect_repository", "generate_reviewed_patch", "publish_approved_draft_pull_request"],
+  },
+  {
+    id: "vercel",
+    name: "Vercel",
+    category: "developer",
+    description: "Connect Vercel with your own API token to see your projects and deployments inside SAMURA. The token is encrypted at rest, never shown again, and you can disconnect at any time.",
+    status: "setup_required",
+    auth: "token",
+    scopes: ["Vercel API token you create and can revoke", "read projects and deployments"],
+    actions: ["view_profile", "list_projects"],
   },
   {
     id: "google-drive",
@@ -65,7 +75,10 @@ export function getConnectorRegistry() {
     process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY &&
     process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32
   );
+  const encryptionReady = Boolean(process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY && process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY.length >= 32);
   return connectorRegistry.map((connector) => connector.id === "github"
     ? { ...connector, status: githubConfigured ? "available" as const : "setup_required" as const }
-    : connector);
+    : connector.id === "vercel"
+      ? { ...connector, status: encryptionReady ? "available" as const : "setup_required" as const }
+      : connector);
 }
