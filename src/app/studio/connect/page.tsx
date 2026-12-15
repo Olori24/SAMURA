@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Code2, FileJson, FileText, Github, LockKeyhole, Plug, Search, ShieldCheck, Slack, Sparkles, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Code2, FileJson, FileText, Github, LockKeyhole, Plug, Search, ShieldCheck, Slack, Sparkles, Triangle, type LucideIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { captureProductEvent } from "@/lib/product-analytics";
 
@@ -16,7 +16,7 @@ type Connector = {
   category: "productivity" | "developer" | "utility";
   description: string;
   status: "available" | "setup_required";
-  auth: "none" | "oauth";
+  auth: "none" | "oauth" | "token";
   scopes: string[];
   actions: string[];
 };
@@ -24,6 +24,7 @@ type Connector = {
 const iconFor: Record<string, LucideIcon> = {
   "text-tools": FileText,
   github: Github,
+  vercel: Triangle,
   "google-drive": FileJson,
   slack: Slack,
 };
@@ -48,6 +49,12 @@ export default function ConnectPage() {
   const [inspectingRepo, setInspectingRepo] = useState("");
   const [inspection, setInspection] = useState<{ repository: { fullName: string; url: string; description: string | null; defaultBranch: string; language: string | null; stars: number; updatedAt: string }; files: Array<{ path: string; size: number | null; sha: string }>; readme: { path: string; content: string } | null; truncated: boolean } | null>(null);
   const [inspectionError, setInspectionError] = useState("");
+  const [vercelConnected, setVercelConnected] = useState(false);
+  const [vercelUsername, setVercelUsername] = useState<string | null>(null);
+  const [vercelProjects, setVercelProjects] = useState<Array<{ id: string; name: string; framework: string | null }>>([]);
+  const [vercelToken, setVercelToken] = useState("");
+  const [vercelBusy, setVercelBusy] = useState(false);
+  const [vercelNotice, setVercelNotice] = useState("");
 
   useEffect(() => {
     if (isPending) return;
@@ -128,6 +135,37 @@ export default function ConnectPage() {
     }
   }
 
+  useEffect(() => {
+    if (isPending || !session?.user) return;
+    fetch("/api/connectors/vercel", { cache: "no-store" })
+      .then(async r => { const d = await r.json(); if (r.ok) { setVercelConnected(Boolean(d.connected)); setVercelUsername(d.account?.username ?? null); setVercelProjects(d.projects ?? []); if (d.needsReauthorization) setVercelNotice("Vercel token no longer valid. Reconnect with a new token."); } })
+      .catch(() => {});
+  }, [isPending, session?.user]);
+
+  async function connectVercel(event: React.FormEvent) {
+    event.preventDefault(); setVercelBusy(true); setVercelNotice("");
+    try {
+      const r = await fetch("/api/connectors/vercel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: vercelToken }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? "Could not connect Vercel.");
+      setVercelToken(""); setVercelConnected(true); setVercelUsername(d.account?.username ?? null);
+      setVercelNotice("Vercel connected. Your token is encrypted and will not be shown again.");
+      const list = await fetch("/api/connectors/vercel", { cache: "no-store" }).then(x => x.json()).catch(() => null);
+      if (list) setVercelProjects(list.projects ?? []);
+    } catch (e) { setVercelNotice(e instanceof Error ? e.message : "Could not connect Vercel."); }
+    finally { setVercelBusy(false); }
+  }
+  async function disconnectVercel() {
+    setVercelBusy(true);
+    try {
+      const r = await fetch("/api/connectors/vercel", { method: "DELETE" });
+      if (!r.ok) throw new Error("Could not disconnect Vercel.");
+      setVercelConnected(false); setVercelUsername(null); setVercelProjects([]);
+      setVercelNotice("Vercel disconnected. The stored credential was removed. Revoke the token in Vercel for full removal.");
+    } catch (e) { setVercelNotice(e instanceof Error ? e.message : "Could not disconnect Vercel."); }
+    finally { setVercelBusy(false); }
+  }
+
   async function runPlugin(event: React.FormEvent) {
     event.preventDefault();
     if (!selected) return;
@@ -172,6 +210,7 @@ export default function ConnectPage() {
 
       {error && <p role="alert" className="mb-4 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-sm text-amber-100">{error}</p>}
 
+      {visible.length === 0 && <p role="status" className="mb-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-slate-400">No connectors match “{query}”. Try GitHub, Vercel or text tools.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {visible.map(connector => {
           const Icon = iconFor[connector.id] ?? Plug;
@@ -239,6 +278,21 @@ export default function ConnectPage() {
           {result && <div className="mt-4 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-100"><CheckCircle2 size={16}/> Action completed</p><pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-300">{result}</pre></div>}
         </section>
       </div>}
+
+      <section aria-labelledby="vercel-heading" className="mt-6 rounded-3xl border border-white/15 bg-white/[0.03] p-5 sm:p-7">
+        <div className="flex flex-wrap items-center gap-2"><h2 id="vercel-heading" className="font-semibold">Vercel account</h2><span className={"rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider " + (vercelConnected ? "bg-teal-200/10 text-teal-200" : "bg-white/5 text-slate-400")}>{vercelConnected ? "Connected" : "Not connected"}</span></div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Create an API token in Vercel under Settings, Tokens, then paste it here. SAMURA verifies it with Vercel, encrypts it at rest, never displays it again, and only reads your profile and projects. Disconnect any time, and revoke the token in Vercel for full removal.</p>
+        {vercelConnected ? <div className="mt-4">
+          {vercelUsername && <p className="text-sm text-teal-200">Connected as {vercelUsername}</p>}
+          {vercelProjects.length > 0 ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{vercelProjects.map(pr => <article key={pr.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><p className="font-medium">{pr.name}</p><p className="mt-1 text-xs text-slate-500">{pr.framework || "Framework not specified"}</p></article>)}</div> : <p className="mt-3 text-sm text-slate-500">No projects found on this Vercel account yet.</p>}
+          <button disabled={vercelBusy} onClick={() => void disconnectVercel()} className="mt-4 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-50">Disconnect Vercel</button>
+        </div> : <form onSubmit={connectVercel} className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <label className="sr-only" htmlFor="vercel-token">Vercel API token</label>
+          <input id="vercel-token" type="password" autoComplete="off" value={vercelToken} onChange={e => setVercelToken(e.target.value)} placeholder="Paste Vercel API token" className="min-h-[48px] flex-1 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none focus:border-teal-200/40"/>
+          <button disabled={vercelBusy || vercelToken.trim().length < 20} className="min-h-[48px] rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">{vercelBusy ? "Connecting…" : "Connect Vercel"}</button>
+        </form>}
+        {vercelNotice && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-slate-300">{vercelNotice}</p>}
+      </section>
 
       <section className="mt-8 rounded-3xl border border-white/10 bg-white/[0.025] p-5 sm:p-7"><div className="flex items-start gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-200/10 text-teal-200"><ShieldCheck size={19}/></div><div><h2 className="font-semibold">Permission-first by design</h2><p className="mt-2 text-sm leading-6 text-slate-400">Plugin actions are allowlisted on the server, input is schema-validated, and requests require an authenticated SAMURA session. External connectors remain unavailable until their OAuth and token lifecycle are implemented.</p></div></div></section>
     </div>

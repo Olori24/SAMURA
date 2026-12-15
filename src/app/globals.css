@@ -226,3 +226,20 @@ button,a,input,textarea,select{touch-action:manipulation}
   .samura-composer-input{font-size:16px!important}
   .samura-pwa{left:max(1rem,env(safe-area-inset-left));right:max(1rem,env(safe-area-inset-right))}
 }
+
+/* Chat alignment: SAMURA left, user right, like other messaging apps */
+.samura-message{align-items:flex-start}
+.samura-message>div:nth-child(2){flex:0 1 auto;min-width:0;max-width:88%;padding:12px 16px;border:1px solid rgba(190,211,226,.12);border-radius:6px 20px 20px 20px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018))}
+.samura-message[data-role="user"]{flex-direction:row-reverse}
+.samura-message[data-role="user"]>div:nth-child(2){max-width:85%;border-color:rgba(168,240,208,.28);border-radius:20px 6px 20px 20px;background:linear-gradient(145deg,rgba(168,240,208,.16),rgba(168,240,208,.07))}
+.samura-message[data-role="user"]>div:first-child{background:rgba(168,240,208,.14);color:var(--samura-mint)}
+@media (min-width:768px){
+  .samura-message>div:nth-child(2){max-width:78%}
+  .samura-message[data-role="user"]>div:nth-child(2){max-width:72%}
+}
+@media (max-width:767px){
+  .samura-message{gap:10px;margin-bottom:26px}
+  .samura-message>div:first-child{width:30px;height:30px;border-radius:10px}
+  .samura-message>div:nth-child(2){max-width:84%;padding:10px 13px}
+  .samura-message[data-role="user"]>div:nth-child(2){max-width:82%}
+}
