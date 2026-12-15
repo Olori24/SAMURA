@@ -4,9 +4,14 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
 import { decryptConnectorToken, encryptConnectorToken } from "@/lib/connectors/github-token";
+import { isValidVercelIntegrationSlug, parseVercelIntegrationMetadata, vercelIntegrationInstallUrl } from "@/lib/connectors/vercel";
 
 /**
- * Google Drive (drive.file) and Slack (search:read user token) OAuth.
+ * Google Drive (drive.file), Slack (search:read user token) and Vercel OAuth.
+ * Vercel has two modes: the Integrations Console connectable-account
+ * integration (Project/Deployment/Team/User Read, long-lived installation
+ * token, preferred) and Sign in with Vercel (OIDC identity only, fallback
+ * when only VERCEL_CLIENT_ID/SECRET are set).
  * Code is complete and env-gated: each connector reports available only when
  * its OAuth client credentials and the connector encryption key are set in
  * the deployment environment. Tokens are AES-256-GCM encrypted at rest in
@@ -45,10 +50,28 @@ export const OAUTH_PROVIDERS = {
   },
 } as const;
 
-export function oauthConfigured(id: OAuthProviderId) {
-  const cfg = OAUTH_PROVIDERS[id];
+function encryptionReady() {
   const key = process.env.SAMURA_CONNECTOR_ENCRYPTION_KEY;
-  return Boolean(process.env[cfg.clientIdEnv] && process.env[cfg.clientSecretEnv] && key && key.length >= 32);
+  return Boolean(key && key.length >= 32);
+}
+
+/** Integrations Console integration: client credentials plus URL slug. */
+export function vercelIntegrationConfigured() {
+  return encryptionReady()
+    && Boolean(process.env.VERCEL_INTEGRATION_CLIENT_ID && process.env.VERCEL_INTEGRATION_CLIENT_SECRET)
+    && isValidVercelIntegrationSlug(process.env.VERCEL_INTEGRATION_SLUG);
+}
+
+/** Sign in with Vercel app (identity only; API permissions are private beta). */
+export function vercelSignInConfigured() {
+  return encryptionReady()
+    && Boolean(process.env.VERCEL_CLIENT_ID && process.env.VERCEL_CLIENT_SECRET);
+}
+
+export function oauthConfigured(id: OAuthProviderId) {
+  if (id === "vercel") return vercelIntegrationConfigured() || vercelSignInConfigured();
+  const cfg = OAUTH_PROVIDERS[id];
+  return Boolean(process.env[cfg.clientIdEnv] && process.env[cfg.clientSecretEnv] && encryptionReady());
 }
 
 export function callbackUrl(id: OAuthProviderId) {
@@ -72,9 +95,15 @@ export function authorizeUrl(id: OAuthProviderId, state: string, pkce?: { codeCh
     }).toString();
   }
   if (id === "vercel") {
-    // Sign in with Vercel (OAuth 2.0 + OIDC + PKCE S256). Users log in on
-    // Vercel and approve; they never paste a token into SAMURA. Access
-    // tokens last 1 hour, refresh tokens 30 days and rotate on use.
+    if (vercelIntegrationConfigured()) {
+      // Connectable-account integration install. The user picks a personal
+      // account or team and all or selected projects on Vercel; scopes are
+      // the Console API scopes, so no scope/PKCE parameters are sent.
+      return vercelIntegrationInstallUrl(process.env.VERCEL_INTEGRATION_SLUG ?? "", state);
+    }
+    // Fallback: Sign in with Vercel (OAuth 2.0 + OIDC + PKCE S256). Users
+    // log in on Vercel and approve; they never paste a token into SAMURA.
+    // Access tokens last 1 hour, refresh tokens 30 days and rotate on use.
     // API resource permissions (Projects etc.) are configured on the
     // Vercel App and are in private beta per Vercel docs, so project
     // listing works only where the granted permissions allow it.
@@ -128,6 +157,7 @@ export async function loadOAuthAccount(userId: string, id: OAuthProviderId) {
     accessToken: decryptConnectorToken(account.accessToken),
     refreshToken: account.refreshToken ? decryptConnectorToken(account.refreshToken) : null,
     expiresAt: account.accessTokenExpiresAt,
+    scope: account.scope,
   };
 }
 
@@ -167,6 +197,9 @@ export async function driveAccessToken(userId: string): Promise<string | null> {
 export async function vercelAccessToken(userId: string): Promise<string | null> {
   const account = await loadOAuthAccount(userId, "vercel");
   if (!account) return null;
+  // Integration installation tokens are long-lived with no refresh token;
+  // they stay valid until the user uninstalls the integration on Vercel.
+  if (parseVercelIntegrationMetadata(account.scope)) return account.accessToken;
   const expired = account.expiresAt && account.expiresAt.getTime() < Date.now() + 60_000;
   if (!expired) return account.accessToken;
   if (!account.refreshToken) return null;
@@ -192,8 +225,15 @@ export async function vercelAccessToken(userId: string): Promise<string | null> 
 }
 
 /** Best-effort revocation at Vercel, then delete the stored credential. */
-export async function disconnectVercel(userId: string) {
+export async function disconnectVercel(userId: string): Promise<{ kind: "integration" | "sign_in" | "none"; revoked: boolean }> {
   const account = await loadOAuthAccount(userId, "vercel").catch(() => null);
+  if (account && parseVercelIntegrationMetadata(account.scope)) {
+    // Read-only integration: no revocation endpoint is in scope. Deleting
+    // SAMURA's copy stops SAMURA using it; the user removes the
+    // installation in Vercel (Settings, Integrations) to invalidate it.
+    await deleteOAuthAccount(userId, "vercel");
+    return { kind: "integration", revoked: false };
+  }
   if (account) {
     await fetch("https://api.vercel.com/login/oauth/token/revoke", {
       method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -206,4 +246,39 @@ export async function disconnectVercel(userId: string) {
     }).catch(() => null);
   }
   await deleteOAuthAccount(userId, "vercel");
+  return { kind: account ? "sign_in" : "none", revoked: Boolean(account) };
+}
+
+/**
+ * Slack user token, refreshed once when expired. Only needed when the Slack
+ * app has token rotation enabled (12 hour tokens plus rotating refresh
+ * tokens); without rotation Slack issues no expiry and this is a pass-through.
+ */
+export async function slackAccessToken(userId: string): Promise<string | null> {
+  const account = await loadOAuthAccount(userId, "slack");
+  if (!account) return null;
+  const expired = account.expiresAt && account.expiresAt.getTime() < Date.now() + 60_000;
+  if (!expired) return account.accessToken;
+  if (!account.refreshToken) return null;
+  const response = await fetch("https://slack.com/api/oauth.v2.access", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: process.env.SLACK_CLIENT_ID ?? "",
+      client_secret: process.env.SLACK_CLIENT_SECRET ?? "",
+      refresh_token: account.refreshToken,
+    }),
+    cache: "no-store", signal: AbortSignal.timeout(12_000),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const data = await response.json().catch(() => null) as {
+    ok?: boolean; access_token?: string; refresh_token?: string; expires_in?: number; scope?: string;
+  } | null;
+  if (!data?.ok || !data.access_token) return null;
+  await storeOAuthToken(userId, "slack", {
+    accountId: account.accountId, accessToken: data.access_token,
+    refreshToken: data.refresh_token ?? account.refreshToken,
+    scope: data.scope ?? account.scope, expiresInSeconds: data.expires_in ?? null,
+  });
+  return data.access_token;
 }
