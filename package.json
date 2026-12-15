@@ -5,13 +5,14 @@
   "description": "SAMURA AI — independent AI platform and research foundation",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/apply-workspace-migration.mjs && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:migrate:workspace": "SAMURA_APPLY_MIGRATION=1 node scripts/apply-workspace-migration.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

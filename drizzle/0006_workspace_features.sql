@@ -1,5 +1,12 @@
 -- Projects, memory, assistants, scheduled-task records and revocable shares.
 -- Additive. Scheduled tasks are records only until a runner is approved.
+-- Idempotent: safe to re-run on every production build.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'samura_runtime') THEN
+    CREATE ROLE samura_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA public TO samura_runtime;
 CREATE TABLE IF NOT EXISTS public.project (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id text NOT NULL REFERENCES public."user"(id) ON DELETE CASCADE,
@@ -74,25 +81,49 @@ ALTER TABLE public.scheduled_task ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.scheduled_task FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.conversation_share ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversation_share FORCE ROW LEVEL SECURITY;
-CREATE POLICY samura_runtime_project_isolation ON public.project FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting('app.user_id', true), '')) WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
-CREATE POLICY samura_runtime_assistant_isolation ON public.assistant FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting('app.user_id', true), '')) WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
-CREATE POLICY samura_runtime_memory_isolation ON public.memory FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting('app.user_id', true), '')) WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
-CREATE POLICY samura_runtime_scheduled_task_isolation ON public.scheduled_task FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting('app.user_id', true), '')) WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
-CREATE POLICY samura_runtime_conversation_share_isolation ON public.conversation_share FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting('app.user_id', true), '')) WITH CHECK (user_id = NULLIF(current_setting('app.user_id', true), ''));
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_project_isolation ON public.project FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting(''app.user_id'', true), '''')) WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_assistant_isolation ON public.assistant FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting(''app.user_id'', true), '''')) WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_memory_isolation ON public.memory FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting(''app.user_id'', true), '''')) WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_scheduled_task_isolation ON public.scheduled_task FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting(''app.user_id'', true), '''')) WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_conversation_share_isolation ON public.conversation_share FOR ALL TO samura_runtime USING (user_id = NULLIF(current_setting(''app.user_id'', true), '''')) WITH CHECK (user_id = NULLIF(current_setting(''app.user_id'', true), ''''))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
-CREATE POLICY samura_runtime_share_token_read ON public.conversation_share
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_share_token_read ON public.conversation_share
   FOR SELECT TO samura_runtime
-  USING (token_hash = NULLIF(current_setting('app.share_token_hash', true), '')
-    AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()));
-CREATE POLICY samura_runtime_shared_conversation_read ON public.conversation
+  USING (token_hash = NULLIF(current_setting(''app.share_token_hash'', true), '''')
+    AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_shared_conversation_read ON public.conversation
   FOR SELECT TO samura_runtime
   USING (EXISTS (SELECT 1 FROM public.conversation_share s
     WHERE s.conversation_id = conversation.id
-      AND s.token_hash = NULLIF(current_setting('app.share_token_hash', true), '')
-      AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > now())));
-CREATE POLICY samura_runtime_shared_message_read ON public.message
+      AND s.token_hash = NULLIF(current_setting(''app.share_token_hash'', true), '''')
+      AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > now())))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+DO $$ BEGIN
+  EXECUTE 'CREATE POLICY samura_runtime_shared_message_read ON public.message
   FOR SELECT TO samura_runtime
   USING (EXISTS (SELECT 1 FROM public.conversation_share s
     WHERE s.conversation_id = message.conversation_id
-      AND s.token_hash = NULLIF(current_setting('app.share_token_hash', true), '')
-      AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > now())));
+      AND s.token_hash = NULLIF(current_setting(''app.share_token_hash'', true), '''')
+      AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at > now())))';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
