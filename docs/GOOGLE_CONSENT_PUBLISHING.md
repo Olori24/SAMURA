@@ -174,3 +174,8 @@ Implications of adding it:
 - Google sensitive scope verification: https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification
 - Google Workspace API scope classifications, including `drive.file` as non-sensitive: https://developers.google.com/workspace/docs/api/auth
 - Clerk Google social connection setup: https://clerk.com/docs/core-1/authentication/social-connections/google
+
+## Deployment note (15 December 2026)
+Public privacy and terms pages are live at https://samura-ai.vercel.app/privacy
+and https://samura-ai.vercel.app/terms for consent-screen branding fields.
+CRON_SECRET is configured in Vercel Production for the scheduled-task runner.
