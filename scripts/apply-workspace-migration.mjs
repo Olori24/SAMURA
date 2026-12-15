@@ -26,9 +26,10 @@ if (!url) {
   throw new Error("[migration-0006] no production database URL configured");
 }
 
-const sqlText = await readFile(
-  new URL("../drizzle/0006_workspace_features.sql", import.meta.url),
-  "utf8",
+const sqlTexts = await Promise.all(
+  ["0005_user_documents.sql", "0006_workspace_features.sql"].map((name) =>
+    readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
+  ),
 );
 const pool = new Pool({ connectionString: url });
 const client = await pool.connect();
@@ -63,19 +64,19 @@ try {
        END IF;
      END $$`,
   );
-  await client.query(sqlText);
+  for (const sqlText of sqlTexts) await client.query(sqlText);
   const verify = await client.query(
     `SELECT
        (SELECT count(*) FROM information_schema.columns
          WHERE table_schema='public' AND table_name='conversation'
            AND column_name IN ('project_id','assistant_id')) AS new_columns,
        (SELECT count(*) FROM pg_tables WHERE schemaname='public'
-           AND tablename IN ('project','assistant','memory','scheduled_task','conversation_share')) AS new_tables,
+           AND tablename IN ('project','assistant','memory','scheduled_task','conversation_share','user_document')) AS new_tables,
        (SELECT count(*) FROM pg_policies WHERE schemaname='public'
            AND policyname LIKE 'samura_runtime_%') AS policies`,
   );
   const v = verify.rows[0];
-  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 5 || Number(v.policies) < 8) {
+  if (Number(v.new_columns) !== 2 || Number(v.new_tables) !== 6 || Number(v.policies) < 12) {
     throw new Error(`[migration-0006] verification failed: ${JSON.stringify(v)}`);
   }
   const after = await counts();
