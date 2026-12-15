@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
@@ -21,7 +21,18 @@ export async function oauthAuthorize(id: OAuthProviderId, request: Request) {
     return NextResponse.redirect(new URL(`/studio/connect?${cfg.resultParam}=setup_required`, request.url));
   }
   const state = randomBytes(32).toString("hex");
-  const response = NextResponse.redirect(authorizeUrl(id, state));
+  // Vercel requires PKCE (S256) and supports nonce replay protection.
+  const codeVerifier = randomBytes(48).toString("base64url");
+  const nonce = randomBytes(24).toString("hex");
+  const pkce = id === "vercel"
+    ? { codeChallenge: createHash("sha256").update(codeVerifier).digest("base64url"), nonce }
+    : undefined;
+  const response = NextResponse.redirect(authorizeUrl(id, state, pkce));
+  if (id === "vercel") {
+    const opts = { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: cfg.cookiePath, maxAge: 600 };
+    response.cookies.set("samura_vercel_oauth_verifier", codeVerifier, opts);
+    response.cookies.set("samura_vercel_oauth_nonce", nonce, opts);
+  }
   response.cookies.set(cfg.stateCookie, state, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
     path: cfg.cookiePath, maxAge: 600,
@@ -37,6 +48,11 @@ export async function oauthCallback(id: OAuthProviderId, request: Request) {
       httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
       path: cfg.cookiePath, maxAge: 0,
     });
+    if (id === "vercel") {
+      for (const name of ["samura_vercel_oauth_verifier", "samura_vercel_oauth_nonce"]) {
+        response.cookies.set(name, "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: cfg.cookiePath, maxAge: 0 });
+      }
+    }
     return response;
   };
   const fail = (reason: string) => clear(NextResponse.redirect(
@@ -80,6 +96,45 @@ export async function oauthCallback(id: OAuthProviderId, request: Request) {
       const user = about.ok ? (await about.json() as { user?: { permissionId?: string; emailAddress?: string } }).user : undefined;
       await storeOAuthToken(session.user.id, id, {
         accountId: user?.permissionId ?? user?.emailAddress ?? session.user.id,
+        accessToken: token.access_token, refreshToken: token.refresh_token ?? null,
+        scope: token.scope ?? null, expiresInSeconds: token.expires_in ?? null,
+      });
+    } else if (id === "vercel") {
+      const cookieValue = (name: string) => request.headers.get("cookie")?.split(";").map(v => v.trim())
+        .find(v => v.startsWith(name + "="))?.slice(name.length + 1) ?? "";
+      const codeVerifier = cookieValue("samura_vercel_oauth_verifier");
+      const nonce = cookieValue("samura_vercel_oauth_nonce");
+      if (!codeVerifier || !nonce) return fail("invalid_state");
+      const tokenResponse = await fetch("https://api.vercel.com/login/oauth/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "authorization_code", code,
+          client_id: process.env.VERCEL_CLIENT_ID ?? "",
+          client_secret: process.env.VERCEL_CLIENT_SECRET ?? "",
+          code_verifier: codeVerifier, redirect_uri: callbackUrl(id),
+        }),
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      });
+      if (!tokenResponse.ok) return fail("token_exchange_failed");
+      const token = await tokenResponse.json() as {
+        access_token?: string; refresh_token?: string; id_token?: string;
+        scope?: string; expires_in?: number;
+      };
+      if (!token.access_token) return fail("token_exchange_failed");
+      // Verify the OIDC nonce claim when an ID token is issued.
+      if (token.id_token) {
+        try {
+          const payload = JSON.parse(Buffer.from(token.id_token.split(".")[1] ?? "", "base64url").toString("utf8")) as { nonce?: string };
+          if (payload.nonce !== nonce) return fail("invalid_state");
+        } catch { return fail("invalid_state"); }
+      }
+      const info = await fetch("https://api.vercel.com/login/oauth/userinfo", {
+        headers: { Authorization: "Bearer " + token.access_token },
+        cache: "no-store", signal: AbortSignal.timeout(12_000),
+      }).catch(() => null);
+      const user = info?.ok ? await info.json() as { sub?: string; preferred_username?: string; email?: string } : null;
+      await storeOAuthToken(session.user.id, id, {
+        accountId: user?.sub ?? user?.preferred_username ?? session.user.id,
         accessToken: token.access_token, refreshToken: token.refresh_token ?? null,
         scope: token.scope ?? null, expiresInSeconds: token.expires_in ?? null,
       });

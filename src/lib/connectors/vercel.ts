@@ -1,7 +1,3 @@
-export const VERCEL_PROVIDER_ID = "samura-vercel";
-export function isPlausibleVercelToken(token: unknown): token is string {
-  return typeof token === "string" && token.trim().length >= 20 && token.trim().length <= 512 && !/\s/.test(token.trim());
-}
 export type VercelProject = { id: string; name: string; framework: string | null; updatedAt: number | null };
 export function mapVercelProjects(payload: unknown): VercelProject[] {
   const projects = (payload as { projects?: unknown })?.projects;

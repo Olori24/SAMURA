@@ -53,7 +53,7 @@ export default function ConnectPage() {
   const [vercelConnected, setVercelConnected] = useState(false);
   const [vercelUsername, setVercelUsername] = useState<string | null>(null);
   const [vercelProjects, setVercelProjects] = useState<Array<{ id: string; name: string; framework: string | null }>>([]);
-  const [vercelToken, setVercelToken] = useState("");
+  const [vercelSetup, setVercelSetup] = useState(false);
   const [vercelBusy, setVercelBusy] = useState(false);
   const [vercelNotice, setVercelNotice] = useState("");
   const [mcpUrl, setMcpUrl] = useState("");
@@ -152,7 +152,7 @@ export default function ConnectPage() {
   useEffect(() => {
     if (isPending || !session?.user) return;
     fetch("/api/connectors/vercel", { cache: "no-store" })
-      .then(async r => { const d = await r.json(); if (r.ok) { setVercelConnected(Boolean(d.connected)); setVercelUsername(d.account?.username ?? null); setVercelProjects(d.projects ?? []); if (d.needsReauthorization) setVercelNotice("Vercel token no longer valid. Reconnect with a new token."); } })
+      .then(async r => { const d = await r.json(); if (r.ok) { setVercelConnected(Boolean(d.connected)); setVercelSetup(Boolean(d.setupRequired)); setVercelUsername(d.account?.username ?? null); setVercelProjects(d.projects ?? []); if (d.needsReauthorization) setVercelNotice("Vercel authorization expired. Log in with Vercel again to reconnect."); const v = new URLSearchParams(window.location.search).get("vercel"); if (v === "connected") setVercelNotice("Vercel connected successfully."); else if (v) setVercelNotice("Vercel connection: " + v.replaceAll("_", " ") + "."); } })
       .catch(() => {});
   }, [isPending, session?.user]);
 
@@ -161,10 +161,13 @@ export default function ConnectPage() {
     const params = new URLSearchParams(window.location.search);
     fetch("/api/connectors/google-drive", { cache: "no-store" }).then(async r => { const d = await r.json(); if (r.ok) { setDriveConnected(Boolean(d.connected)); setDriveSetup(Boolean(d.setupRequired)); setDriveFiles(d.files ?? []); if (d.needsReauthorization) setDriveNotice("Google Drive authorization expired. Reconnect to continue."); } }).catch(() => {});
     fetch("/api/connectors/slack", { cache: "no-store" }).then(async r => { const d = await r.json(); if (r.ok) { setSlackConnected(Boolean(d.connected)); setSlackSetup(Boolean(d.setupRequired)); } }).catch(() => {});
-    if (params.get("drive") === "connected") setDriveNotice("Google Drive connected successfully.");
-    else if (params.get("drive")) setDriveNotice("Google Drive connection: " + (params.get("drive") ?? "").replaceAll("_", " ") + ".");
-    if (params.get("slack") === "connected") setSlackNotice("Slack connected successfully.");
-    else if (params.get("slack")) setSlackNotice("Slack connection: " + (params.get("slack") ?? "").replaceAll("_", " ") + ".");
+    const noticeTimer = setTimeout(() => {
+      if (params.get("drive") === "connected") setDriveNotice("Google Drive connected successfully.");
+      else if (params.get("drive")) setDriveNotice("Google Drive connection: " + (params.get("drive") ?? "").replaceAll("_", " ") + ".");
+      if (params.get("slack") === "connected") setSlackNotice("Slack connected successfully.");
+      else if (params.get("slack")) setSlackNotice("Slack connection: " + (params.get("slack") ?? "").replaceAll("_", " ") + ".");
+    }, 0);
+    return () => clearTimeout(noticeTimer);
   }, [isPending, session?.user]);
 
   async function disconnectOAuth(kind: "google-drive" | "slack") {
@@ -182,26 +185,13 @@ export default function ConnectPage() {
     if (!d.matches?.length) setSlackNotice("No Slack messages matched.");
   }
 
-  async function connectVercel(event: React.FormEvent) {
-    event.preventDefault(); setVercelBusy(true); setVercelNotice("");
-    try {
-      const r = await fetch("/api/connectors/vercel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: vercelToken }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error ?? "Could not connect Vercel.");
-      setVercelToken(""); setVercelConnected(true); setVercelUsername(d.account?.username ?? null);
-      setVercelNotice("Vercel connected. Your token is encrypted and will not be shown again.");
-      const list = await fetch("/api/connectors/vercel", { cache: "no-store" }).then(x => x.json()).catch(() => null);
-      if (list) setVercelProjects(list.projects ?? []);
-    } catch (e) { setVercelNotice(e instanceof Error ? e.message : "Could not connect Vercel."); }
-    finally { setVercelBusy(false); }
-  }
   async function disconnectVercel() {
     setVercelBusy(true);
     try {
       const r = await fetch("/api/connectors/vercel", { method: "DELETE" });
       if (!r.ok) throw new Error("Could not disconnect Vercel.");
       setVercelConnected(false); setVercelUsername(null); setVercelProjects([]);
-      setVercelNotice("Vercel disconnected. The stored credential was removed. Revoke the token in Vercel for full removal.");
+      setVercelNotice("Vercel disconnected. Revocation was requested at Vercel and the stored credential was removed.");
     } catch (e) { setVercelNotice(e instanceof Error ? e.message : "Could not disconnect Vercel."); }
     finally { setVercelBusy(false); }
   }
@@ -325,7 +315,7 @@ export default function ConnectPage() {
               <label className="block text-sm text-slate-300">Arguments (JSON)<textarea value={mcpArgs} onChange={e=>setMcpArgs(e.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white outline-none focus:border-teal-200/40"/></label></>}
             </> : <label className="block text-sm text-slate-300">Input<textarea value={input} onChange={e=>setInput(e.target.value)} required maxLength={20000} rows={6} placeholder={action==="format_json" ? '{"name":"SAMURA","plugins":["text tools"]}' : "Paste text to analyze…"} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-3 text-sm leading-6 text-white outline-none focus:border-teal-200/40"/></label>}
             <button disabled={running || (selected.id === "mcp" ? !mcpUrl.trim() : !input.trim())} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">{running ? "Running…" : <><Code2 size={15}/> Run plugin action</>}</button>
-          </form> : selected.id === "vercel" && selected.status === "available" ? <div className="mt-5 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="text-sm font-semibold text-teal-100">Vercel connector is available</p><p className="mt-2 text-sm leading-6 text-slate-400">Close this and use the Vercel account section below: paste a Vercel API token, SAMURA verifies and encrypts it, then lists your projects. Disconnect any time.</p><button onClick={()=>{setSelected(null); document.getElementById("vercel-heading")?.scrollIntoView({behavior:"smooth"});}} className="mt-4 rounded-xl bg-teal-200 px-4 py-2.5 text-sm font-bold text-[#07120e]">Go to Vercel connect</button></div> : selected.id === "github" ? <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> GitHub OAuth configuration not detected</p><p className="mt-2 text-sm leading-6 text-slate-400">The GitHub connection flow is implemented, including OAuth authorization, state validation, encrypted token storage, public repository listing, and disconnect handling. This environment is not reporting all required OAuth settings as configured. Verify GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and SAMURA_CONNECTOR_ENCRYPTION_KEY in Vercel Production, then redeploy. Do not paste secrets into this page.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div> : <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> External OAuth setup required</p><p className="mt-2 text-sm leading-6 text-slate-400">This integration is listed for planning only. It is not connected, and no external action can run yet. Before enabling it, SAMURA needs registered OAuth credentials, redirect URI configuration, encrypted token storage, scope consent, and revocation handling.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div>}
+          </form> : selected.id === "vercel" && selected.status === "available" ? <div className="mt-5 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="text-sm font-semibold text-teal-100">Vercel connector is available</p><p className="mt-2 text-sm leading-6 text-slate-400">Close this and use the Vercel account section below: log in with Vercel and approve access. No token to paste. Disconnect any time and SAMURA revokes the grant.</p><button onClick={()=>{setSelected(null); document.getElementById("vercel-heading")?.scrollIntoView({behavior:"smooth"});}} className="mt-4 rounded-xl bg-teal-200 px-4 py-2.5 text-sm font-bold text-[#07120e]">Go to Vercel connect</button></div> : selected.id === "github" ? <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> GitHub OAuth configuration not detected</p><p className="mt-2 text-sm leading-6 text-slate-400">The GitHub connection flow is implemented, including OAuth authorization, state validation, encrypted token storage, public repository listing, and disconnect handling. This environment is not reporting all required OAuth settings as configured. Verify GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and SAMURA_CONNECTOR_ENCRYPTION_KEY in Vercel Production, then redeploy. Do not paste secrets into this page.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div> : <div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[0.04] p-4"><p className="flex items-center gap-2 text-sm font-semibold text-amber-100"><LockKeyhole size={16}/> External OAuth setup required</p><p className="mt-2 text-sm leading-6 text-slate-400">This integration is listed for planning only. It is not connected, and no external action can run yet. Before enabling it, SAMURA needs registered OAuth credentials, redirect URI configuration, encrypted token storage, scope consent, and revocation handling.</p><p className="mt-3 text-xs text-slate-500">Requested access: {selected.scopes.join(", ")}</p></div>}
           {error && <p role="alert" className="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3 text-sm text-amber-100">{error}</p>}
           {result && <div className="mt-4 rounded-2xl border border-teal-200/15 bg-teal-200/[0.04] p-4"><p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-100"><CheckCircle2 size={16}/> Action completed</p><pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-300">{result}</pre></div>}
         </section>
@@ -333,16 +323,12 @@ export default function ConnectPage() {
 
       <section aria-labelledby="vercel-heading" className="mt-6 rounded-3xl border border-white/15 bg-white/[0.03] p-5 sm:p-7">
         <div className="flex flex-wrap items-center gap-2"><h2 id="vercel-heading" className="font-semibold">Vercel account</h2><span className={"rounded-full px-2 py-1 text-[10px] font-bold uppercase tracking-wider " + (vercelConnected ? "bg-teal-200/10 text-teal-200" : "bg-white/5 text-slate-400")}>{vercelConnected ? "Connected" : "Not connected"}</span></div>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Create an API token in Vercel under Settings, Tokens, then paste it here. SAMURA verifies it with Vercel, encrypts it at rest, never displays it again, and only reads your profile and projects. Disconnect any time, and revoke the token in Vercel for full removal.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Log in with your Vercel account and approve access on Vercel. No token to create or paste. SAMURA stores encrypted OAuth tokens, refreshes them automatically, and revokes them at Vercel when you disconnect.</p>
         {vercelConnected ? <div className="mt-4">
           {vercelUsername && <p className="text-sm text-teal-200">Connected as {vercelUsername}</p>}
           {vercelProjects.length > 0 ? <div className="mt-4 grid gap-3 sm:grid-cols-2">{vercelProjects.map(pr => <article key={pr.id} className="rounded-2xl border border-white/10 bg-black/20 p-4"><p className="font-medium">{pr.name}</p><p className="mt-1 text-xs text-slate-500">{pr.framework || "Framework not specified"}</p></article>)}</div> : <p className="mt-3 text-sm text-slate-500">No projects found on this Vercel account yet.</p>}
           <button disabled={vercelBusy} onClick={() => void disconnectVercel()} className="mt-4 rounded-xl border border-white/15 px-4 py-2.5 text-sm text-slate-300 disabled:opacity-50">Disconnect Vercel</button>
-        </div> : <form onSubmit={connectVercel} className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <label className="sr-only" htmlFor="vercel-token">Vercel API token</label>
-          <input id="vercel-token" type="password" autoComplete="off" value={vercelToken} onChange={e => setVercelToken(e.target.value)} placeholder="Paste Vercel API token" className="min-h-[48px] flex-1 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm outline-none focus:border-teal-200/40"/>
-          <button disabled={vercelBusy || vercelToken.trim().length < 20} className="min-h-[48px] rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:opacity-40">{vercelBusy ? "Connecting…" : "Connect Vercel"}</button>
-        </form>}
+        </div> : vercelSetup ? <p className="mt-4 text-sm text-slate-500">Waiting on the SAMURA Vercel App registration (VERCEL_CLIENT_ID and VERCEL_CLIENT_SECRET) in the production environment. Once set, this becomes a Log in with Vercel button.</p> : <a href="/api/connectors/vercel/authorize" className="mt-4 inline-flex min-h-[48px] items-center rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e]">Log in with Vercel</a>}
         {vercelNotice && <p role="status" className="mt-4 rounded-xl border border-white/10 bg-black/20 px-3 py-2.5 text-sm text-slate-300">{vercelNotice}</p>}
       </section>
 

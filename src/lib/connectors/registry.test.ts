@@ -9,7 +9,7 @@ describe("SAMURA connector registry", () => {
   });
 
   it("does not claim external OAuth connectors are connected before setup", () => {
-    for (const id of ["github", "google-drive", "slack"]) {
+    for (const id of ["github", "vercel", "google-drive", "slack"]) {
       const connector = getConnector(id);
       expect(connector).toBeDefined();
       expect(connector?.status).toBe("setup_required");
