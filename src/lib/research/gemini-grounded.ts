@@ -7,8 +7,28 @@ export class GroundedSearchError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-/** Real Google Search grounding via the Gemini Interactions API. */
+/** Real Google Search grounding via the Gemini Interactions API.
+ * Model fallback chain, then keyless cited web search if Gemini quota is out. */
 export async function geminiGroundedSearch(opts: {
+  apiKey: string; model: string; query: string; timeoutMs: number;
+}): Promise<GroundedResult> {
+  const models = [...new Set([opts.model, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.5-flash"])];
+  let lastError: GroundedSearchError | null = null;
+  for (const model of models) {
+    try { return await groundedWithModel({ ...opts, model }); }
+    catch (error) {
+      if (error instanceof GroundedSearchError && [429, 502, 404].includes(error.status)) { lastError = error; continue; }
+      throw error;
+    }
+  }
+  try { return await rssWebSearch(opts.query, opts.timeoutMs); }
+  catch (fallbackError) {
+    const detail = fallbackError instanceof Error ? fallbackError.message : "unknown";
+    throw new GroundedSearchError(502, "Web search unavailable. Gemini: " + (lastError?.message ?? "failed") + " Fallback: " + detail);
+  }
+}
+
+async function groundedWithModel(opts: {
   apiKey: string; model: string; query: string; timeoutMs: number;
 }): Promise<GroundedResult> {
   const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
