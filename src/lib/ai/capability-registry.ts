@@ -111,8 +111,8 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
     {
       id: "agent_workflows",
       name: "Agent workflows",
-      status: "planned",
-      description: "Multi-step tasks using approved tools with reviewable actions. Scheduled tasks are records only; no runner yet.",
+      status: input.runtimeConfigured ? "available" : "needs_configuration",
+      description: "Multi-step agent in Studio Agent: plans, runs cited web search and reads your workspace; writes stop for your approval. Scheduled tasks are records only; no runner yet.",
     },
   ];
 }

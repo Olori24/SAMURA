@@ -28,12 +28,12 @@ describe("Gemini Search grounding opt-in", () => {
     vi.unstubAllEnvs();
   });
 
-  it("is disabled by default to avoid unexpected per-query charges", () => {
+  it("is enabled by default so web research works with the existing Gemini key", () => {
     vi.stubEnv("SAMURA_GEMINI_GROUNDING_ENABLED", undefined);
-    expect(getServerEnv().SAMURA_GEMINI_GROUNDING_ENABLED).toBe(false);
+    expect(getServerEnv().SAMURA_GEMINI_GROUNDING_ENABLED).toBe(true);
   });
 
-  it("enables grounding only for the explicit true value", () => {
+  it("honours explicit true and false values", () => {
     vi.stubEnv("SAMURA_GEMINI_GROUNDING_ENABLED", "true");
     expect(getServerEnv().SAMURA_GEMINI_GROUNDING_ENABLED).toBe(true);
     vi.stubEnv("SAMURA_GEMINI_GROUNDING_ENABLED", "false");
