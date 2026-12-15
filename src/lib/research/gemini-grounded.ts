@@ -31,3 +31,43 @@ export async function geminiGroundedSearch(opts: {
   }
   return grounded;
 }
+
+function decodeXml(text: string): string {
+  return text.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+/** No-key real web search fallback (Bing + Google News RSS) used when the
+ * Gemini key has no grounding quota. Returns cited extractive evidence. */
+export async function rssWebSearch(query: string, timeoutMs: number): Promise<GroundedResult> {
+  const q = encodeURIComponent(query);
+  const feeds = [
+    "https://www.bing.com/search?format=rss&q=" + q,
+    "https://news.google.com/rss/search?q=" + q + "&hl=en&gl=US&ceid=US:en",
+  ];
+  const items: Array<{ title: string; url: string; content: string }> = [];
+  for (const feed of feeds) {
+    try {
+      const res = await fetch(feed, { headers: { "User-Agent": "Mozilla/5.0 SAMURA Research" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 15_000)) });
+      if (!res.ok) continue;
+      const xml = await res.text();
+      for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+        const block = match[1];
+        const title = decodeXml(block.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "");
+        const url = decodeXml(block.match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? "");
+        const content = decodeXml(block.match(/<description>([\s\S]*?)<\/description>/)?.[1] ?? "");
+        if (title && /^https?:\/\//.test(url) && !items.some(i => i.url === url)) items.push({ title, url, content });
+        if (items.length >= 8) break;
+      }
+    } catch { /* try next feed */ }
+    if (items.length >= 5) break;
+  }
+  if (!items.length) throw new GroundedSearchError(502, "Web search returned no sources. Try a more specific question.");
+  const sources = items.slice(0, 8);
+  const answer = sources.map((s, i) =>
+    "**" + s.title + "** [" + (i + 1) + "](<" + s.url + ">)" + (s.content ? "\n" + s.content : "")
+  ).join("\n\n");
+  return { answer, sources, searchSuggestions: [] };
+}
