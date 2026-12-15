@@ -76,5 +76,6 @@ export const config = {
     {
       source: "/((?!_next/static|_next/image|favicon.ico).*)",
     },
+    "/__clerk/:path*",
   ],
 };
