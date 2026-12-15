@@ -97,6 +97,9 @@ export async function POST(request: Request) {
     plan.steps.unshift({ tool: "web_search", query: goal.slice(0, 500), why: "Goal needs current web facts" });
   }
 
+  if (!plan.proposedWrite && /\b(remember|save|note)\b/i.test(goal)) {
+    plan.proposedWrite = { type: "save_memory", content: goal.replace(/^.*?\bremember(?: that)?\b/i, "").trim().slice(0, 500) || goal.slice(0, 500) };
+  }
   // 2) Execute read-only tools for real.
   const trace: Array<{ tool: string; detail: string; ok: boolean }> = [];
   const evidence: string[] = [];
