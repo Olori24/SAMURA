@@ -50,7 +50,7 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
   const items: Array<{ title: string; url: string; content: string }> = [];
   for (const feed of feeds) {
     try {
-      const res = await fetch(feed, { headers: { "User-Agent": "Mozilla/5.0 SAMURA Research" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 15_000)) });
+      const res = await fetch(feed, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", "Accept": "application/rss+xml, application/xml, text/xml" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 15_000)) });
       if (!res.ok) continue;
       const xml = await res.text();
       for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
@@ -63,6 +63,28 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
       }
     } catch { /* try next feed */ }
     if (items.length >= 5) break;
+  }
+  if (items.length < 3) {
+    // Keyless JSON sources that work from serverless IPs where RSS may be blocked.
+    const jsonSources = [
+      "https://hn.algolia.com/api/v1/search?query=" + q + "&tags=story&hitsPerPage=5",
+      "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=5&srsearch=" + q,
+    ];
+    for (const url of jsonSources) {
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": "SAMURA-Research/1.0" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 12_000)) });
+        if (!res.ok) continue;
+        const data = await res.json() as { hits?: Array<{ title?: string; url?: string; story_text?: string }>; query?: { search?: Array<{ title: string; snippet: string }> } };
+        for (const hit of data.hits ?? []) {
+          if (hit.title && hit.url && !items.some(i => i.url === hit.url)) items.push({ title: hit.title, url: hit.url, content: decodeXml(hit.story_text ?? "").slice(0, 400) });
+        }
+        for (const hit of data.query?.search ?? []) {
+          const url2 = "https://en.wikipedia.org/wiki/" + encodeURIComponent(hit.title.replace(/ /g, "_"));
+          if (!items.some(i => i.url === url2)) items.push({ title: hit.title, url: url2, content: decodeXml(hit.snippet).slice(0, 400) });
+        }
+      } catch { /* next source */ }
+      if (items.length >= 5) break;
+    }
   }
   if (!items.length) throw new GroundedSearchError(502, "Web search returned no sources. Try a more specific question.");
   const sources = items.slice(0, 8);
