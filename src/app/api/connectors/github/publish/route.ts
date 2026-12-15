@@ -1,10 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { decryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
@@ -77,7 +76,7 @@ function safeErrorStatus(error: unknown) {
  */
 export async function POST(request: Request) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503, headers: noStore });
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401, headers: noStore });
 
   const rate = await checkDistributedRateLimit("github-publish:" + session.user.id, 5, 60_000);

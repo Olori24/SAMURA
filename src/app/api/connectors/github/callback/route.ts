@@ -1,10 +1,9 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { accounts } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { encryptConnectorToken, githubProviderId } from "@/lib/connectors/github-token";
 
@@ -34,7 +33,7 @@ export async function GET(request: Request) {
   if (!validState) return fail("invalid_state");
   if (url.searchParams.has("error")) return fail("cancelled");
 
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) return clearStateCookie(NextResponse.redirect(new URL("/login", url.origin)));
   const code = url.searchParams.get("code");
   const clientId = process.env.GITHUB_CLIENT_ID;

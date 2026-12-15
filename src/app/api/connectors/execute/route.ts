@@ -1,7 +1,6 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
@@ -20,7 +19,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "SAMURA is not configured yet." }, { status: 503 });
   }
 
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   const user = session?.user;
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 

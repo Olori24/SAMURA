@@ -623,7 +623,7 @@ ${message.content}`),
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); }
   }
 
-  async function signOut() { resetProductIdentity(); stopVoiceInput(); stopReadAloud(); abortRef.current?.abort(); await authClient.signOut(); router.replace("/login"); router.refresh(); }
+  async function signOut() { resetProductIdentity(); stopVoiceInput(); stopReadAloud(); abortRef.current?.abort(); await authClient.signOut(); window.location.assign("/login"); }
 
   if (isPending || loadingHistory) return <main className="grid min-h-screen place-items-center text-slate-400"><span className="flex items-center gap-3"><LoaderCircle className="animate-spin" size={20}/>Opening your SAMURA workspace…</span></main>;
 

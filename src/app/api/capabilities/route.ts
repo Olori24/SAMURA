@@ -1,16 +1,15 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { buildCapabilityRegistry } from "@/lib/ai/capability-registry";
 import { getAIProviderConfig } from "@/lib/ai/provider-config";
 import { getImageProviderConfig } from "@/lib/ai/image-provider-config";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { getServerEnv } from "@/lib/env";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 
 export const runtime = "nodejs";
 
 export async function GET() {
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
+  const session = await getSession().catch(() => null);
   if (!session?.user) {
     return NextResponse.json({ error: "Authentication required." }, {
       status: 401,

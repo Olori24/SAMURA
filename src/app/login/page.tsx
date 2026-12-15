@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { AudioWaveform, LoaderCircle, ShieldCheck } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { captureProductEvent } from "@/lib/product-analytics";
+import ClerkAuthPanel from "@/components/clerk-auth-panel";
+
+const clerkEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,7 +47,7 @@ export default function LoginPage() {
   return <main className="samura-auth-shell flex min-h-screen items-center justify-center px-5 py-12">
     <div className="w-full max-w-md">
       <Link href="/" className="mb-10 flex items-center justify-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl border border-white/10 bg-white/[0.06] text-[var(--accent)]"><AudioWaveform size={22}/></span><span className="font-[family-name:var(--font-space)] text-xl tracking-[0.2em]">SAMURA</span></Link>
-      <section className="samura-auth-card rounded-3xl border border-white/10 bg-[var(--surface)] p-7 shadow-2xl sm:p-9">
+      {clerkEnabled ? <ClerkAuthPanel /> : <section className="samura-auth-card rounded-3xl border border-white/10 bg-[var(--surface)] p-7 shadow-2xl sm:p-9">
         <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--accent)]">{mode === "signup" ? "Start your journey" : "Welcome back"}</p>
         <h1 className="mt-3 font-[family-name:var(--font-space)] text-3xl">{mode === "signup" ? "Create your account" : "Sign in to SAMURA"}</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Your conversations are private to your account.</p>
@@ -59,7 +62,7 @@ export default function LoginPage() {
         {mode === "login" && <p className="mt-4 text-right text-sm"><Link href="/forgot-password" className="font-semibold text-[var(--accent)] hover:underline">Forgot password?</Link></p>}
         <p className="mt-6 text-center text-sm text-slate-400">{mode === "signup" ? "Already have an account?" : "New to SAMURA?"} <button onClick={()=>{setMode(mode === "signup" ? "login" : "signup");setError("");}} className="font-semibold text-[var(--accent)] hover:underline">{mode === "signup" ? "Sign in" : "Create account"}</button></p>
         <div className="mt-7 flex items-center justify-center gap-2 border-t border-white/10 pt-5 text-xs text-slate-500"><ShieldCheck size={15}/> Protected by server-side authentication</div>
-      </section>
+      </section>}
       <p className="mt-6 text-center text-xs text-slate-600">SAMURA AI · Built with purpose, measured by proof.</p>
     </div>
   </main>;

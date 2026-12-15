@@ -1,10 +1,9 @@
 import { desc, eq, sql } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { userDocuments } from "@/db/schema";
 import { withUserTransaction } from "@/db/user-transaction";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
@@ -18,7 +17,7 @@ const documentSchema = z.object({
 });
 
 async function authenticatedUser() {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getSession();
   return session?.user ?? null;
 }
 

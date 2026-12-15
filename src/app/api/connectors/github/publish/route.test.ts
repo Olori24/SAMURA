@@ -18,7 +18,7 @@ vi.mock("drizzle-orm", () => ({
 }));
 vi.mock("@/db", () => ({ getDb: mocks.getDb }));
 vi.mock("@/db/schema", () => ({ accounts: { accessToken: "accessToken", userId: "userId", providerId: "providerId" } }));
-vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/lib/runtime-config", () => ({ isRuntimeConfigured: mocks.isRuntimeConfigured }));
 vi.mock("@/lib/distributed-rate-limit", () => ({ checkDistributedRateLimit: mocks.checkRateLimit }));
 vi.mock("@/lib/connectors/github-token", () => ({

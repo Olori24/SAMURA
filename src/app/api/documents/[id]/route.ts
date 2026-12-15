@@ -1,10 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { userDocuments } from "@/db/schema";
 import { withUserTransaction } from "@/db/user-transaction";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
@@ -21,7 +20,7 @@ const updateSchema = z.object({
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "Document service is not configured." }, { status: 503 });
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     const { id } = await context.params;
     if (!idSchema.safeParse(id).success) return NextResponse.json({ error: "Document not found." }, { status: 404 });
@@ -39,7 +38,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "Document service is not configured." }, { status: 503 });
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     const { id } = await context.params;
     if (!idSchema.safeParse(id).success) return NextResponse.json({ error: "Document not found." }, { status: 404 });
@@ -66,7 +65,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "Document service is not configured." }, { status: 503 });
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
+    const session = await getSession();
     if (!session?.user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
     const { id } = await context.params;
     if (!idSchema.safeParse(id).success) return NextResponse.json({ error: "Document not found." }, { status: 404 });
