@@ -51,7 +51,7 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
   for (const feed of feeds) {
     try {
       const res = await fetch(feed, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", "Accept": "application/rss+xml, application/xml, text/xml" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 15_000)) });
-      if (!res.ok) continue;
+      if (!res.ok) { console.error("[SAMURA] search feed failed", feed.split("?")[0], res.status); continue; }
       const xml = await res.text();
       for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
         const block = match[1];
@@ -61,7 +61,7 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
         if (title && /^https?:\/\//.test(url) && !items.some(i => i.url === url)) items.push({ title, url, content });
         if (items.length >= 8) break;
       }
-    } catch { /* try next feed */ }
+    } catch (e) { console.error("[SAMURA] search feed error", feed.split("?")[0], e instanceof Error ? e.message.slice(0,120) : "unknown"); }
     if (items.length >= 5) break;
   }
   if (items.length < 3) {
@@ -73,7 +73,7 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
     for (const url of jsonSources) {
       try {
         const res = await fetch(url, { headers: { "User-Agent": "SAMURA-Research/1.0" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 12_000)) });
-        if (!res.ok) continue;
+        if (!res.ok) { console.error("[SAMURA] search json failed", url.split("?")[0], res.status); continue; }
         const data = await res.json() as { hits?: Array<{ title?: string; url?: string; story_text?: string }>; query?: { search?: Array<{ title: string; snippet: string }> } };
         for (const hit of data.hits ?? []) {
           if (hit.title && hit.url && !items.some(i => i.url === hit.url)) items.push({ title: hit.title, url: hit.url, content: decodeXml(hit.story_text ?? "").slice(0, 400) });
@@ -82,9 +82,22 @@ export async function rssWebSearch(query: string, timeoutMs: number): Promise<Gr
           const url2 = "https://en.wikipedia.org/wiki/" + encodeURIComponent(hit.title.replace(/ /g, "_"));
           if (!items.some(i => i.url === url2)) items.push({ title: hit.title, url: url2, content: decodeXml(hit.snippet).slice(0, 400) });
         }
-      } catch { /* next source */ }
+      } catch (e) { console.error("[SAMURA] search json error", url.split("?")[0], e instanceof Error ? e.message.slice(0,120) : "unknown"); }
       if (items.length >= 5) break;
     }
+  }
+  if (items.length < 3) {
+    try {
+      const res = await fetch("https://www.mojeek.com/search?q=" + q, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36" }, cache: "no-store", signal: AbortSignal.timeout(Math.min(timeoutMs, 12_000)) });
+      if (res.ok) {
+        const html = await res.text();
+        for (const m of html.matchAll(/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*class="title"[^>]*>([\s\S]*?)<\/a>/g)) {
+          const title = decodeXml(m[2]); const url = decodeXml(m[1]);
+          if (title && !items.some(i => i.url === url)) items.push({ title, url, content: "" });
+          if (items.length >= 8) break;
+        }
+      } else console.error("[SAMURA] mojeek failed", res.status);
+    } catch (e) { console.error("[SAMURA] mojeek error", e instanceof Error ? e.message.slice(0,120) : "unknown"); }
   }
   if (!items.length) throw new GroundedSearchError(502, "Web search returned no sources. Try a more specific question.");
   const sources = items.slice(0, 8);
