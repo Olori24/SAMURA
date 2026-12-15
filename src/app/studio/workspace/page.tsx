@@ -43,7 +43,7 @@ export default function WorkspacePage() {
     if (!r.ok) { setError("Could not delete."); return; }
     setNotice("Deleted."); void load();
   }
-  return <main className="samura-studio-shell min-h-screen px-4 py-8 text-white sm:px-8"><div className="mx-auto max-w-6xl">
+  return <main className="samura-studio-shell min-h-dvh px-4 py-8 text-white sm:px-8"><div className="mx-auto max-w-6xl">
     <nav className="samura-studio-nav" aria-label="Workspace navigation"><Link href="/chat" className="samura-studio-brand"><span className="samura-studio-brand-mark"><Sparkles size={19}/></span><span>SAMURA <span className="text-teal-200">STUDIO</span></span></Link><Link href="/studio">All tools</Link></nav>
     <Link href="/studio" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to Studio</Link>
     <header className="mb-8 mt-8"><p className="text-xs font-bold uppercase tracking-[0.22em] text-teal-200">Workspace</p><h1 className="mt-2 text-3xl font-semibold sm:text-5xl">Projects, memory and assistants.</h1><p className="mt-4 text-sm leading-7 text-slate-400">Everything here belongs to your account only. Other users cannot see it.</p></header>

@@ -17,10 +17,10 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "SAMURA" },
   icons: { icon: [{ url: "/icons/samura-192.svg", type: "image/svg+xml" }], apple: [{ url: "/icons/samura-192.svg" }] },
 };
-export const viewport: Viewport = { themeColor: "#080b12", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#080b12", width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const publishableKey = clerkPublishableKey();
-  const body = <>{children}<PostHogIdentity /><div className="pointer-events-none fixed bottom-4 right-4 z-40 [&_button]:pointer-events-auto [&_a]:pointer-events-auto rounded-2xl border border-white/10 bg-[#080b12]/95 p-2 shadow-2xl backdrop-blur"><PwaInstall /></div></>;
+  const body = <>{children}<PostHogIdentity /><div className="samura-pwa pointer-events-none fixed z-40 [&_button]:pointer-events-auto [&_a]:pointer-events-auto rounded-2xl border border-white/10 bg-[#080b12]/95 p-2 shadow-2xl backdrop-blur"><PwaInstall /></div></>;
   return <html lang="en"><body>{publishableKey ? <ClerkProvider publishableKey={publishableKey} signInUrl="/login" signUpUrl="/login" signInFallbackRedirectUrl="/chat" signUpFallbackRedirectUrl="/chat">{body}</ClerkProvider> : body}</body></html>;
 }

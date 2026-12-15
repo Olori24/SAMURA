@@ -15,7 +15,7 @@ const items = [
 ];
 
 export default function StudioPage() {
-  return <main className="samura-studio-shell min-h-screen px-4 py-8 text-white sm:px-8">
+  return <main className="samura-studio-shell min-h-dvh px-4 py-8 text-white sm:px-8">
     <div className="mx-auto max-w-6xl">\n      <nav className="samura-studio-nav" aria-label="Workspace navigation"><Link href="/chat" className="samura-studio-brand"><span className="samura-studio-brand-mark"><Sparkles size={19}/></span><span>SAMURA <span className="text-teal-200">STUDIO</span></span></Link><Link href="/chat">Return to workspace <ArrowRight size={14}/></Link></nav>
       <Link href="/chat" className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"><ArrowRight size={16} className="rotate-180"/> Back to chat</Link>
       <header className="mb-10 mt-8 max-w-3xl">

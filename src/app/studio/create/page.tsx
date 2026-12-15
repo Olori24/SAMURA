@@ -41,10 +41,10 @@ export default function CreatePage() {
 
   const imageExtension = image.match(/^data:image\/(png|jpeg|webp);base64,/i)?.[1].toLowerCase().replace("jpeg", "jpg") ?? "img";
 
-  if (isPending) return <main className="samura-studio-shell grid min-h-screen place-items-center bg-[#080b12] text-slate-400">Loading your workspace…</main>;
+  if (isPending) return <main className="samura-studio-shell grid min-h-dvh place-items-center bg-[#080b12] text-slate-400">Loading your workspace…</main>;
   if (!session?.user) { router.replace("/login"); return null; }
 
-  return <main className="min-h-screen bg-[#080b12] px-4 py-8 text-white sm:px-8">
+  return <main className="min-h-dvh bg-[#080b12] px-4 py-8 text-white sm:px-8">
     <div className="mx-auto max-w-5xl">
       <Link href="/chat" className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"><ArrowLeft size={16}/> Back to SAMURA</Link>
       <header className="mb-8 mt-8">
