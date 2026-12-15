@@ -134,7 +134,7 @@ button, input, textarea, select { font:inherit; }
 }
 .samura-auth-shell > div { position:relative; }
 .samura-auth-shell > div:before {
-  content:"";position:absolute;z-index:-1;inset:-34px;
+  content:"";position:absolute;z-index:-1;pointer-events:none;inset:-34px;
   border:1px solid rgba(190,211,226,.07);border-radius:34px;
   background:linear-gradient(145deg,rgba(255,255,255,.025),rgba(255,255,255,.005));
   box-shadow:0 40px 120px rgba(0,0,0,.22);
@@ -198,3 +198,7 @@ button, input, textarea, select { font:inherit; }
   .samura-message,.samura-studio-shell article,.samura-welcome button { animation:none!important;transition:none!important; }
   .samura-studio-shell article:hover,.samura-welcome button:hover { transform:none; }
 }
+
+.samura-clerk-panel,.samura-clerk-panel *{pointer-events:auto}
+.samura-clerk-panel button,.samura-clerk-panel a,.samura-clerk-panel input{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.samura-clerk-panel button{min-height:48px}
