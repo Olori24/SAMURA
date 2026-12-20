@@ -60,7 +60,8 @@ describe("SAMURA premium system", () => {
     expect(memorial).toContain("For my mother.");
     expect(memorial).toContain("Samurat");
     expect(memorial).toContain("Akande");
-    expect(currencyNote).toContain("/memorial/currency-note.png");
+    expect(currencyNote).toContain("/memorial/currency-note.jpg");
+    expect(currencyNote).toContain("1969 to 2024");
     expect(currencyNote).toContain("A woman of virtue and strength");
     expect(currencyNote).toContain("Not legal tender");
     expect(landing).toContain("CurrencyNote");
@@ -76,7 +77,8 @@ describe("SAMURA premium system", () => {
     expect(css).toContain("--virtues-deep:#041f16");
     expect(css).toContain(".samura-currency-note-frame");
     expect(landing).toContain('href="/memorial"');
-    expect(memorial).not.toMatch(/born|died|19\d\d|20\d\d/);
+    expect(memorial).toContain("1969 to 2024");
+    expect(memorial).not.toMatch(/born|died/);
   });
 
   it("all premium and memorial text carries zero em or en dashes", () => {

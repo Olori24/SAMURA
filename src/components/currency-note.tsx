@@ -7,8 +7,8 @@ export function CurrencyNote({ priority = false }: { priority?: boolean }) {
     <figure className="samura-currency-note">
       <div className="samura-currency-note-frame">
         <Image
-          src="/memorial/currency-note.png"
-          alt="Commemorative currency note artwork honouring Samurat Akande, a woman of virtue and strength"
+          src="/memorial/currency-note.jpg"
+          alt="Commemorative currency note artwork honouring Samurat Akande, 1969 to 2024, a woman of virtue and strength"
           width={1536}
           height={1024}
           priority={priority}
@@ -20,7 +20,7 @@ export function CurrencyNote({ priority = false }: { priority?: boolean }) {
       <figcaption>
         <span>
           <strong>Samurat Akande</strong>
-          <small>A woman of virtue and strength</small>
+          <small>1969 to 2024 · A woman of virtue and strength</small>
         </span>
         <Link href="/memorial">
           Enter the memorial <ArrowRight size={15} aria-hidden="true" />

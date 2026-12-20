@@ -4,13 +4,13 @@ import { ArrowLeft, ArrowRight, AudioWaveform } from "lucide-react";
 import { CurrencyNote } from "@/components/currency-note";
 
 export const metadata: Metadata = {
-  title: "In memory of Samurat Akande: SAMURA AI",
+  title: "In memory of Samurat Akande, 1969 to 2024: SAMURA AI",
   description:
-    "SAMURA AI is dedicated to the memory of Samurat Akande, the late mother of Bolaji Waliu Akande. A quiet room inside the work, kept with gratitude.",
+    "SAMURA AI is dedicated to the memory of Samurat Akande, 1969 to 2024, the late mother of Bolaji Waliu Akande. A quiet room inside the work, kept with gratitude.",
 };
 
 // Her commemorative currency note artwork, supplied by Bolaji and served
-// byte for byte from currency-note.png/route.ts.
+// byte for byte from currency-note.jpg/route.ts.
 
 const vows = [
   {
@@ -162,7 +162,7 @@ export default function MemorialPage() {
       </div>
 
       <footer className="samura-landing-footer">
-        <span>SAMURA AI. Dedicated to the memory of Samurat Akande, my late mother.</span>
+        <span>SAMURA AI. Dedicated to the memory of Samurat Akande, 1969 to 2024, my late mother.</span>
         <nav aria-label="Footer">
           <Link href="/">Home</Link>
           <Link href="/studio">Studio</Link>
