@@ -48,12 +48,17 @@ describe("SAMURA premium system", () => {
   });
 
   it("service worker never hides a new landing behind the old shell", () => {
-    expect(worker).toContain('const CACHE = "samura-shell-v3"');
+    expect(worker).toContain('const CACHE = "samura-shell-v4"');
     expect(worker).toContain('if (url.pathname !== "/")');
   });
 
   it("memorial is reverent, human and free of invented biography", () => {
     expect(memorial).toContain("For my mother.");
+    expect(memorial).toContain("Samurat");
+    expect(memorial).toContain("Akande");
+    expect(memorial).toContain("samurat-akande.jpg");
+    expect(memorial).toContain("A place kept for her photograph");
+    expect(landing).toContain("Samurat Akande");
     expect(memorial).toContain("Bolaji Waliu Akande");
     expect(memorial).toContain("Rest well, Mum.");
     expect(landing).toContain('href="/memorial"');
