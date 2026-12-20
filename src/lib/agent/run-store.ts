@@ -2,16 +2,14 @@ import { z } from "zod";
 import { AGENT_STATES, type AgentState } from "./lifecycle";
 
 /**
- * Durable agent run store, no migration required.
+ * Durable agent run envelope.
  *
- * Every state change appends one immutable envelope row to the existing
- * usage_record table (provider "samura-agent", model "run-store",
- * status = run state, metadata = envelope below). The latest envelope
- * per runId is the current state; the full chain is the audit history.
- * Rows are owner scoped by user_id and the existing row level security
- * policy on usage_record, so a run can only ever be read or resumed by
- * its owner. A dedicated agent_run table with a cron discovery policy
- * is the planned upgrade and needs explicit migration approval.
+ * The envelope is stored on the dedicated agent_run table (migration
+ * 0009, approved 20 December 2026) with an agent_run_audit trail, and
+ * legacy append only usage_record envelopes remain readable during
+ * rollout. Rows are owner scoped by user_id under row level security,
+ * so a run can only ever be read or resumed by its owner. Cron
+ * discovery can only select and claim agent_run rows.
  */
 export const RUN_STORE_PROVIDER = "samura-agent";
 export const RUN_STORE_MODEL = "run-store";

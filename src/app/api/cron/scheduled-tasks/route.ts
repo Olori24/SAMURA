@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { executeScheduledTask, findDueTasks, isCronAuthorized } from "@/lib/scheduled-runner";
+import { processAgentQueue } from "@/lib/agent/worker";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -26,5 +27,6 @@ export async function GET(request: Request) {
     const r = await executeScheduledTask(task, "cron", now);
     results.push({ taskId: r.taskId, status: r.status });
   }
-  return NextResponse.json({ runner: "active", checkedAt: now.toISOString(), due: due.length, results }, noStore);
+  const agentQueue = await processAgentQueue(2).catch(() => ({ discovered: 0, results: [] }));
+  return NextResponse.json({ runner: "active", checkedAt: now.toISOString(), due: due.length, results, agentQueue }, noStore);
 }

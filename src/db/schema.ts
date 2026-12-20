@@ -191,3 +191,39 @@ export const conversationShares = pgTable("conversation_share", {
 }, (t) => [uniqueIndex("conversation_share_token_unique").on(t.tokenHash),
   index("conversation_share_owner_idx").on(t.userId, t.conversationId),
   check("conversation_share_token_check", sql`length(${t.tokenHash}) = 64`)]);
+
+export const agentRuns = pgTable("agent_run", {
+  id: uuid("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  goal: text("goal").notNull(),
+  state: varchar("state", { length: 24 }).notNull(),
+  attempt: integer("attempt").notNull().default(1),
+  envelope: jsonb("envelope").notNull(),
+  claimToken: uuid("claim_token"),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }).notNull().defaultNow(),
+  nextRetryAt: timestamp("next_retry_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("agent_run_queue_idx").on(t.state, t.nextRetryAt, t.heartbeatAt, t.createdAt),
+  index("agent_run_owner_updated_idx").on(t.userId, t.updatedAt),
+  check("agent_run_state_check", sql`${t.state} IN ('queued','planning','executing','verifying','correcting','blocked','needs_approval','delivered','failed')`),
+  check("agent_run_attempt_check", sql`${t.attempt} BETWEEN 1 AND 3`),
+]);
+
+export const agentRunAudit = pgTable("agent_run_audit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  runId: uuid("run_id").notNull().references(() => agentRuns.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  event: varchar("event", { length: 48 }).notNull(),
+  state: varchar("state", { length: 24 }).notNull(),
+  actor: varchar("actor", { length: 24 }).notNull(),
+  detail: text("detail").notNull().default(""),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("agent_run_audit_run_created_idx").on(t.runId, t.createdAt),
+  index("agent_run_audit_owner_created_idx").on(t.userId, t.createdAt),
+  check("agent_run_audit_actor_check", sql`${t.actor} IN ('owner','worker','cron','system')`),
+]);
