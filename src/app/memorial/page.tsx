@@ -96,17 +96,42 @@ export default function MemorialPage() {
             </p>
           </div>
 
-          <figure className="samura-memorial-portrait">
-            <div className="samura-memorial-arch">
-              <Image
-                src="/memorial/portrait.jpg"
-                alt="Samurat Akande"
-                width={960}
-                height={1280}
-                priority
-                className="samura-memorial-photo"
-              />
-              <span className="samura-memorial-arch-shine" aria-hidden="true" />
+          <figure className="samura-memorial-portrait samura-memorial-note-figure">
+            <div className="samura-banknote">
+              <span className="samura-banknote-corner samura-banknote-corner-tl" aria-hidden="true" />
+              <span className="samura-banknote-corner samura-banknote-corner-tr" aria-hidden="true" />
+              <span className="samura-banknote-corner samura-banknote-corner-bl" aria-hidden="true" />
+              <span className="samura-banknote-corner samura-banknote-corner-br" aria-hidden="true" />
+              <span className="samura-banknote-thread" aria-hidden="true" />
+              <span className="samura-banknote-watermark" aria-hidden="true">
+                SA
+              </span>
+              <p className="samura-banknote-top" aria-hidden="true">
+                <span>SAMURA</span>
+                <span>Memorial edition</span>
+              </p>
+              <p className="samura-banknote-inscription" aria-hidden="true">
+                In loving memory
+              </p>
+              <div className="samura-banknote-oval">
+                <Image
+                  src="/memorial/portrait.jpg"
+                  alt="Samurat Akande"
+                  width={960}
+                  height={1280}
+                  priority
+                  className="samura-memorial-photo samura-banknote-photo"
+                />
+                <span className="samura-banknote-engraving" aria-hidden="true" />
+                <span className="samura-memorial-arch-shine" aria-hidden="true" />
+              </div>
+              <span className="samura-banknote-seal" aria-hidden="true">
+                SA
+              </span>
+              <p className="samura-banknote-microtext" aria-hidden="true">
+                Samurat Akande · Samura · In loving memory · Samurat Akande ·
+                Samura · In loving memory
+              </p>
             </div>
             <figcaption>
               <strong>Samurat Akande</strong>

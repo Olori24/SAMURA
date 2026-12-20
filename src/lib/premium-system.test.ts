@@ -64,6 +64,11 @@ describe("SAMURA premium system", () => {
     expect(landing).toContain("Samurat Akande");
     expect(memorial).toContain("Bolaji Waliu Akande");
     expect(memorial).toContain("Rest well, Mum.");
+    expect(memorial).toContain("samura-banknote");
+    expect(memorial).toContain("Memorial edition");
+    expect(css).toContain(".samura-banknote-photo{transform:scale(1.68)");
+    expect(css).toContain(".samura-banknote-engraving");
+    expect(css).toContain(".samura-banknote-seal");
     expect(landing).toContain('href="/memorial"');
     expect(memorial).not.toMatch(/born|died|19\d\d|20\d\d/);
   });
