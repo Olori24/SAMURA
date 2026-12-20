@@ -1,4 +1,4 @@
-import { hasUnclosedCodeFence } from "@/lib/ai/complete-output";
+import { extractCodeFiles, hasUnclosedCodeFence } from "@/lib/ai/complete-output";
 
 /**
  * SAMURA agent lifecycle: objective, planning, decomposition, parallel
@@ -71,10 +71,21 @@ export function verifyAnswer(input: {
   evidence: string[];
   sources: Array<{ title: string; url: string }>;
   failedTools: string[];
+  /** Build goals must deliver real files, never a plan or empty shell. */
+  requireFiles?: boolean;
 }): Verification {
   const problems: string[] = [];
   const answer = input.answer.trim();
   if (!answer) problems.push("Answer is empty.");
+  if (input.requireFiles) {
+    const completeFiles = extractCodeFiles(answer).filter((file) => file.complete);
+    if (completeFiles.length < 3) {
+      problems.push("Build goal delivered " + completeFiles.length + " complete runnable files; at least 3 complete files (manifest or config, application code, README with run instructions) are required, one file per code fence labelled with its exact path.");
+    }
+    if (!/\b(install|run|start|test)\b/i.test(answer)) {
+      problems.push("Build answer carries no install, run or test instructions.");
+    }
+  }
   if (answer && hasUnclosedCodeFence(answer)) problems.push("Answer contains an unclosed code fence, so code is incomplete.");
   const usedWeb = input.evidence.some((item) => item.startsWith("WEB SEARCH") || item.startsWith("WEB PAGE"));
   if (usedWeb && input.sources.length > 0 && !/\]\(https?:\/\//.test(answer)) {
@@ -96,7 +107,7 @@ export function correctionPrompt(goal: string, answer: string, problems: string[
     "Your previous answer failed verification:",
     ...problems.map((problem) => "- " + problem),
     "",
-    "Rewrite the complete answer fixing every problem. Keep inline citations like [1](<url>) from the evidence. Disclose any failed tool plainly. Close every code fence. Do not fabricate.",
+    "Rewrite the complete answer fixing every problem. Keep inline citations like [1](<url>) from the evidence. Disclose any failed tool plainly. Close every code fence. Do not fabricate. If this is a build goal, deliver the complete runnable application now: file manifest first, then every file in full, one file per code fence labelled with its exact path like ```tsx:src/app/page.tsx, including package and config files, schema, error handling and tests, ending with exact install, run and test instructions. A plan, outline or truncated dump fails.",
     "",
     "Previous answer:",
     answer.slice(0, 12000),
