@@ -1,12 +1,11 @@
 import "server-only";
 import OpenAI from "openai";
 import { getServerEnv } from "@/lib/env";
-import { getAIProviderConfig } from "@/lib/ai/provider-config";
+import { getAIProviderConfig, getAIProviderConfigs } from "@/lib/ai/provider-config";
 
-export { getAIProviderConfig } from "@/lib/ai/provider-config";
+export { getAIProviderConfig, getAIProviderConfigs } from "@/lib/ai/provider-config";
 
-export function createAIClient(env: ReturnType<typeof getServerEnv>) {
-  const config = getAIProviderConfig(env);
+function clientFor(config: ReturnType<typeof getAIProviderConfig>) {
   const client = new OpenAI({
     apiKey: config.apiKey,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),
@@ -14,4 +13,18 @@ export function createAIClient(env: ReturnType<typeof getServerEnv>) {
     maxRetries: 0,
   });
   return { client, provider: config.provider, model: config.model };
+}
+
+export function createAIClient(env: ReturnType<typeof getServerEnv>) {
+  return clientFor(getAIProviderConfig(env));
+}
+
+/**
+ * Every configured provider as a ready client, selected provider first.
+ * Agent synthesis walks this chain so an empty answer or a provider
+ * error falls through to the next configured provider instead of
+ * failing the whole run.
+ */
+export function createAIClients(env: ReturnType<typeof getServerEnv>) {
+  return getAIProviderConfigs(env).map(clientFor);
 }

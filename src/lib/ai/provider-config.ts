@@ -63,3 +63,28 @@ export function getAIProviderConfig(env: AIProviderEnv) {
     baseURL: env.SAMURA_OLLAMA_BASE_URL,
   };
 }
+
+export type AIProviderConfig = ReturnType<typeof getAIProviderConfig>;
+
+/**
+ * Ordered provider fallback chain. The selected provider comes first,
+ * then every other hosted provider whose key is already configured, so
+ * one provider returning an empty answer, a rate limit or a model error
+ * never kills a run on its own. Ollama only joins the chain when it is
+ * the selected provider, because a local endpoint is not a production
+ * fallback. No new provider is introduced and no key is invented: a
+ * provider without a configured key is simply absent from the chain.
+ */
+export function getAIProviderConfigs(env: AIProviderEnv): AIProviderConfig[] {
+  const chain: AIProviderConfig[] = [getAIProviderConfig(env)];
+  const hosted: Array<AIProviderEnv["SAMURA_AI_PROVIDER"]> = ["gemini", "openrouter", "openai"];
+  for (const provider of hosted) {
+    if (provider === env.SAMURA_AI_PROVIDER) continue;
+    try {
+      chain.push(getAIProviderConfig({ ...env, SAMURA_AI_PROVIDER: provider }));
+    } catch {
+      // Key not configured for this provider, so it cannot be a fallback.
+    }
+  }
+  return chain;
+}
