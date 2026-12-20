@@ -29,7 +29,7 @@ Updated 20 December 2026.
 | Evidence trace | Live | Every tool call, result count and failure shown with the answer |
 | Persistent run history and resume | Live | Dedicated agent_run table (migration 0009) with agent_run_audit trail, owner scoped row level security, legacy usage_record envelopes still readable. History, checkpoints, answer, evidence and approval state survive restart |
 | Multi-agent workforce with roles | Partial | Supervisor delegates to researcher, browser operator, workspace analyst, developer and operations specialists in parallel, structured handoffs, conflict disclosure, verifier and writer synthesis. Specialists are read only and cannot change configuration, permissions, secrets or spend. Shared workspace files and workforce metrics planned |
-| Durable queues, workers, heartbeat, watchdog | Live | Queued runs start in the background without the owner present: immediate worker start after queueing plus cron discovery every 15 minutes and a daily backstop. Atomic claim prevents double runs, every checkpoint is a heartbeat, stale active runs are recovered by the worker, retry with backoff up to 3 attempts, gated actions stop at needs approval |
+| Durable queues, workers, heartbeat, watchdog | Live | Queued runs start in the background without the owner present: immediate worker start after queueing plus twice daily cron discovery on the free Hobby plan (06:00 backstop and 18:00 worker, UTC). Atomic claim prevents double runs, every checkpoint is a heartbeat, stale active runs are recovered by the worker, retry with backoff up to 3 attempts, gated actions stop at needs approval |
 
 ## Virtual computer
 

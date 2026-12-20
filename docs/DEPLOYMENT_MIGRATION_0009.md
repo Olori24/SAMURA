@@ -5,9 +5,9 @@ Approved by Bolaji Waliu Akande on 20 December 2026.
 What lands: dedicated `agent_run` queue table and `agent_run_audit`
 trail, owner row level security on both, cron discovery and claim
 policies limited to select and update on `agent_run`, background
-worker at `/api/cron/agent-worker` on a 15 minute cron plus immediate
-worker start after queueing and a daily backstop in the scheduled
-tasks cron.
+worker at `/api/cron/agent-worker` on a daily 18:00 UTC cron (free
+Hobby plan limit, verified at preview) plus immediate worker start
+after queueing and a 06:00 UTC backstop in the scheduled tasks cron.
 
 Order: production Vercel build runs
 `scripts/apply-workspace-migration.mjs` before `next build`. The SQL
