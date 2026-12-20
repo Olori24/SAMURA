@@ -30,7 +30,9 @@ const envSchema = z.object({
   SAMURA_GEMINI_MODEL: z.string().min(1).default("gemini-3.8-flash"),
   SAMURA_MAX_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().max(1000).default(20),
   SAMURA_MAX_INPUT_CHARS: z.coerce.number().int().positive().max(50000).default(12000),
-  SAMURA_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(1200),
+  SAMURA_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(16000).default(4000),
+  SAMURA_CODE_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(16000).default(8000),
+  SAMURA_MAX_CONTINUATION_ROUNDS: z.coerce.number().int().min(0).max(8).default(4),
 });
 
 export function getServerEnv() {
@@ -59,5 +61,7 @@ export function getServerEnv() {
     SAMURA_MAX_REQUESTS_PER_MINUTE: process.env.SAMURA_MAX_REQUESTS_PER_MINUTE,
     SAMURA_MAX_INPUT_CHARS: process.env.SAMURA_MAX_INPUT_CHARS,
     SAMURA_MAX_OUTPUT_TOKENS: process.env.SAMURA_MAX_OUTPUT_TOKENS,
+    SAMURA_CODE_MAX_OUTPUT_TOKENS: process.env.SAMURA_CODE_MAX_OUTPUT_TOKENS,
+    SAMURA_MAX_CONTINUATION_ROUNDS: process.env.SAMURA_MAX_CONTINUATION_ROUNDS,
   });
 }
