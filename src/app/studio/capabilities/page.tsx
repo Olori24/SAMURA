@@ -71,7 +71,7 @@ export default function CapabilitiesPage() {
           <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs text-slate-300 transition hover:bg-white/[0.05] disabled:opacity-50"><RefreshCw size={14} className={loading ? "animate-spin" : ""}/> Refresh</button>
         </div>
 
-        {error && <div role="alert" className="mb-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">{error}</div>}
+        {error && <div role="alert" className="mb-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">{error} {/auth/i.test(error) && <Link href="/login" className="ml-2 font-semibold text-teal-200 underline">Sign in</Link>}</div>}
         {loading && !capabilities.length ? <div className="flex items-center gap-3 py-10 text-sm text-slate-400"><LoaderCircle size={18} className="animate-spin"/> Checking SAMURA configuration…</div> : (
           <div className="grid gap-3 sm:grid-cols-2">
             {capabilities.map((capability) => {

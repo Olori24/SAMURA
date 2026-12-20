@@ -177,7 +177,7 @@ export function advanceRun(
   return runEnvelopeSchema.parse(next);
 }
 
-/** Public history view: no raw proposed action payload beyond its label. */
+/** Owner history view. Proposed action returns to its owner so approval works after queue or restart. */
 export function runSummary(envelope: RunEnvelope, now = new Date()) {
   const state = watchdogState(envelope, now);
   return {
@@ -193,6 +193,7 @@ export function runSummary(envelope: RunEnvelope, now = new Date()) {
     browserEvidence: envelope.browserEvidence,
     sources: envelope.sources,
     answer: envelope.answer,
+    proposedAction: envelope.proposedAction,
     proposedDescription: envelope.proposedDescription,
     verification: envelope.verification,
     error: envelope.error,

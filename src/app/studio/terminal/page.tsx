@@ -50,12 +50,16 @@ export default function TerminalPage() {
   const [running, setRunning] = useState(false);
   const [apiRoute, setApiRoute] = useState<string>(API_ROUTES[0]);
   const workerRef = useRef<Worker | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const [exploring, setExploring] = useState(false);
 
   function push(line: Line) {
     setLines((current) => [...current.slice(-120), line]);
   }
 
   function stop() {
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
     workerRef.current?.terminate();
     workerRef.current = null;
     setRunning(false);
@@ -70,13 +74,14 @@ export default function TerminalPage() {
     const url = URL.createObjectURL(new Blob([SANDBOX_SOURCE], { type: "text/javascript" }));
     const worker = new Worker(url);
     workerRef.current = worker;
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(() => { timerRef.current = null;
       worker.terminate();
       URL.revokeObjectURL(url);
       workerRef.current = null;
       setRunning(false);
       push({ kind: "err", text: "Timed out after 5 seconds. The sandbox worker was terminated." });
     }, 5000);
+    timerRef.current = timer;
     worker.onmessage = (message: MessageEvent<{ ok: boolean; logs: string[] }>) => {
       window.clearTimeout(timer);
       worker.terminate();
@@ -98,6 +103,8 @@ export default function TerminalPage() {
   }
 
   async function exploreApi() {
+    if (exploring) return;
+    setExploring(true);
     push({ kind: "in", text: "GET " + apiRoute });
     try {
       const response = await fetch(apiRoute, { cache: "no-store" });
@@ -105,7 +112,7 @@ export default function TerminalPage() {
       push({ kind: response.ok ? "out" : "err", text: response.status + " " + text });
     } catch {
       push({ kind: "err", text: "Request failed. Sign in and try again." });
-    }
+    } finally { setExploring(false); }
   }
 
   return (

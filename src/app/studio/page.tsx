@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Bot, Braces, Cable, Terminal, FileSpreadsheet, Fi
 
 const items = [
   { title: "Agent command center", eyebrow: "OBJECTIVE · PARALLEL TOOLS · VERIFIED", description: "Give SAMURA an objective. It plans, runs read tools in parallel across web, workspace, GitHub and Vercel, verifies against evidence, corrects once, and delivers with checkpoints. Writes stop for approval.", href: "/studio/agent", icon: Bot, action: "Open agent", ready: true },
-  { title: "Code", eyebrow: "AVAILABLE NOW", description: "Switch to Code mode to generate, explain, review, and debug code with implementation-focused responses.", href: "/chat", icon: Braces, action: "Open Code workspace", ready: true },
+  { title: "Code", eyebrow: "AVAILABLE NOW", description: "Switch to Code mode to generate, explain, review, and debug code with implementation-focused responses.", href: "/chat?mode=code", icon: Braces, action: "Open Code workspace", ready: true },
   { title: "GitHub engineering", eyebrow: "AI PATCH · HUMAN APPROVAL", description: "Inspect an authorized repository, generate a bounded AI patch, review and edit each file, then publish a new branch and draft pull request.", href: "/studio/github-engine", icon: GitPullRequest, action: "Open engineering workspace", ready: true },
   { title: "Documents & files", eyebrow: "ACCOUNT STORAGE · EXPORT", description: "Create, edit, save, reopen, and delete account-owned documents. Track word counts and export Markdown or plain text.", href: "/studio/documents", icon: FileText, action: "Open document workspace", ready: true },
   { title: "File analysis", eyebrow: "TEXT FILES · CITED", description: "Ask questions about text, Markdown, CSV, JSON, logs, and source-code files. SAMURA cites source lines and does not store the uploaded file. PDF and Office extraction are not supported yet.", href: "/studio/file-analysis", icon: FileText, action: "Open file analysis", ready: true },
@@ -18,7 +18,7 @@ const items = [
 
 export default function StudioPage() {
   return <main className="samura-studio-shell min-h-dvh px-4 py-8 text-white sm:px-8">
-    <div className="mx-auto max-w-6xl">\n      <nav className="samura-studio-nav" aria-label="Workspace navigation"><Link href="/chat" className="samura-studio-brand"><span className="samura-studio-brand-mark"><Sparkles size={19}/></span><span>SAMURA <span className="text-teal-200">STUDIO</span></span></Link><Link href="/chat">Return to workspace <ArrowRight size={14}/></Link></nav>
+    <div className="mx-auto max-w-6xl">      <nav className="samura-studio-nav" aria-label="Workspace navigation"><Link href="/chat" className="samura-studio-brand"><span className="samura-studio-brand-mark"><Sparkles size={19}/></span><span>SAMURA <span className="text-teal-200">STUDIO</span></span></Link><Link href="/chat">Return to workspace <ArrowRight size={14}/></Link></nav>
       <Link href="/chat" className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"><ArrowRight size={16} className="rotate-180"/> Back to chat</Link>
       <header className="mb-10 mt-8 max-w-3xl">
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-teal-300/20 bg-teal-300/10 text-teal-200"><Sparkles size={21}/></div>
