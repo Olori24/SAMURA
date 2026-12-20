@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gt, inArray, lt, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withUserTransaction } from "@/db/user-transaction";
-import { conversations, messages, usageRecords } from "@/db/schema";
+import { conversations, memories, messages, projects, usageRecords } from "@/db/schema";
 import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
@@ -162,8 +162,15 @@ export async function POST(request: Request) {
   if (setup.status === "not_latest") return NextResponse.json({ error: "Only the latest user message can be edited. Earlier turns are preserved." }, { status: 409 });
   if (setup.status === "duplicate") return NextResponse.json({ error: "This request was already submitted. Refresh the conversation before sending another message." }, { status: 409 });
   const { conversation, userMessage, history } = setup;
-  // Shared prompt and bounded-history construction keeps chat and regeneration aligned.
-  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history);
+  const userContext = await withUserTransaction(user.id, async (tx) => {
+    const savedMemories = await tx.select({ content: memories.content }).from(memories)
+      .where(and(eq(memories.userId, user.id), eq(memories.enabled, true)))
+      .orderBy(desc(memories.updatedAt)).limit(20);
+    const savedProjects = await tx.select({ name: projects.name }).from(projects)
+      .where(eq(projects.userId, user.id)).orderBy(desc(projects.updatedAt)).limit(20);
+    return { memories: savedMemories.map((item) => item.content), projects: savedProjects.map((item) => item.name) };
+  }).catch(() => ({ memories: [] as string[], projects: [] as string[] }));
+  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 24_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext });
 
   const abortController = new AbortController();
   const unlinkRequestAbort = linkAbortSignal(request.signal, abortController);

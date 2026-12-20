@@ -188,7 +188,7 @@ export default function GitHubEngineeringPage() {
         <label className="block text-sm text-slate-300">Engineering task
           <textarea value={task} onChange={e => { setTask(e.target.value); setPatch(null); setApproved(false); setResult(null); }} maxLength={6000} rows={5} placeholder="Example: Add a small /api/version endpoint that returns the app version, follow the existing route conventions, and add focused tests." className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white"/>
         </label>
-        <button onClick={() => void generate()} disabled={generating || !repository || !baseBranch.trim() || task.trim().length < 8} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:cursor-not-allowed disabled:opacity-40">
+        <p className="text-xs text-slate-400">{!repository ? "Choose a repository first. " : !baseBranch.trim() ? "Choose a base branch first. " : task.trim().length < 8 ? "Describe the engineering task first, then tap generate." : "Ready to inspect and generate."}</p><button onClick={() => void generate()} disabled={generating || !repository || !baseBranch.trim() || task.trim().length < 8} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:cursor-not-allowed disabled:opacity-40">
           {generating ? <LoaderCircle size={16} className="animate-spin"/> : <Sparkles size={16}/>}
           {generating ? "Inspecting repository and generating…" : "Inspect repository & generate patch"}
         </button>
@@ -234,7 +234,7 @@ export default function GitHubEngineeringPage() {
           <input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} className="mt-1 accent-teal-200"/>
           <span>I reviewed the pull request title, description, plan, risks, and exact content of every file. I authorize SAMURA to create a new branch and a draft pull request. I understand tests have not been run.</span>
         </label>
-        <button onClick={() => void publish()} disabled={!approved || publishing || !publishKey || !patch.changes.length || patch.title.trim().length < 5 || !selectedRepo?.permissions?.write} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:cursor-not-allowed disabled:opacity-40">
+        <p className="text-xs text-slate-400">{!approved ? "Tick the approval box above to enable publishing." : !selectedRepo?.permissions?.write ? "Publishing needs confirmed GitHub write access on this repository." : "Ready to publish a new branch and draft pull request."}</p><button onClick={() => void publish()} disabled={!approved || publishing || !publishKey || !patch.changes.length || patch.title.trim().length < 5 || !selectedRepo?.permissions?.write} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-5 py-3 text-sm font-bold text-[#07120e] disabled:cursor-not-allowed disabled:opacity-40">
           {publishing ? <LoaderCircle size={16} className="animate-spin"/> : <ShieldCheck size={16}/>}
           {publishing ? "Publishing and verifying…" : "Approve & publish branch"}
         </button>

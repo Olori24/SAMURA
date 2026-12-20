@@ -140,11 +140,12 @@ export function summarizeNumericColumns(table: CsvTable): NumericSummary[] {
     let invalid = 0;
     for (const row of table.rows) {
       const raw = row[columnIndex]?.trim() ?? "";
-      if (!raw) {
+      if (!raw || /^(n\/?a|null|none|-+)$/i.test(raw)) {
         missing += 1;
         continue;
       }
-      const value = Number(raw);
+      const cleaned = raw.replace(/^[₦$€£]\s*/, "").replace(/%$/, "").replace(/,(?=\d{3}(\D|$))/g, "").replace(/\s/g, "");
+      const value = Number(cleaned);
       if (!Number.isFinite(value)) {
         invalid += 1;
         continue;
@@ -165,5 +166,21 @@ export function summarizeNumericColumns(table: CsvTable): NumericSummary[] {
       min: sorted[0],
       max: sorted[sorted.length - 1],
     }];
+  });
+}
+
+export type ColumnProfile = { column: string; type: string; rows: number; filled: number; missing: number; unique: number; mostCommon: string };
+export function profileColumns(table: CsvTable): ColumnProfile[] {
+  const numeric = new Set(summarizeNumericColumns(table).map((item) => item.column));
+  return table.headers.map((column, columnIndex) => {
+    const counts = new Map<string, number>();
+    let missing = 0;
+    for (const row of table.rows) {
+      const raw = row[columnIndex]?.trim() ?? "";
+      if (!raw) { missing += 1; continue; }
+      counts.set(raw, (counts.get(raw) ?? 0) + 1);
+    }
+    const mostCommon = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+    return { column, type: numeric.has(column) ? "number" : "text", rows: table.rows.length, filled: table.rows.length - missing, missing, unique: counts.size, mostCommon };
   });
 }

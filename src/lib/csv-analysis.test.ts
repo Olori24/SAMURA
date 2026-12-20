@@ -126,3 +126,21 @@ describe("csvEscape", () => {
     expect(csvEscape('a,"b"\nc')).toBe('"a,""b""\nc"');
   });
 });
+
+describe("profileColumns and loose numeric parsing", () => {
+  it("profiles text columns so export works without numeric data", async () => {
+    const { profileColumns } = await import("./csv-analysis");
+    const table = parseCsv("title,stage\nMotor enquiry,new\nHome enquiry,new\n,quoted\n");
+    expect(profileColumns(table)).toEqual([
+      { column: "title", type: "text", rows: 3, filled: 2, missing: 1, unique: 2, mostCommon: "Motor enquiry" },
+      { column: "stage", type: "text", rows: 3, filled: 3, missing: 0, unique: 2, mostCommon: "new" },
+    ]);
+  });
+  it("parses currency, thousands separators, percent and placeholders", () => {
+    const table = parseCsv('amount,rate\n"₦5,000",12%\n"1,200",N/A\n');
+    const summaries = summarizeNumericColumns(table);
+    expect(summaries.map((item) => item.column)).toEqual(["amount", "rate"]);
+    expect(summaries[0].mean).toBe(3100);
+    expect(summaries[1]).toMatchObject({ count: 1, missing: 1, mean: 12 });
+  });
+});

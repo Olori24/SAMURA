@@ -16,6 +16,10 @@
 html { min-height: 100%; background: var(--background); }
 body { margin: 0; color: var(--foreground); background: radial-gradient(ellipse at 50% -20%, rgba(63, 105, 121, .23), transparent 55%), var(--background); font-family: "DM Sans", sans-serif; }
 button, a { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled), a[href], summary, label[for] { cursor:pointer; }
+button:disabled { cursor:not-allowed; }
+summary { min-height:44px; display:flex; align-items:center; }
+body:has(.samura-studio-shell) .samura-pwa, body:has(.samura-tabbar) .samura-pwa { display:none; }
 a { color: inherit; text-decoration: none; }
 ::selection { color: #06110d; background: var(--accent); }
 

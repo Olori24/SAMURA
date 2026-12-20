@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, Download, FileSpreadsheet, Table2 } from "lucide-react";
-import { csvEscape, formatAnalysisNumber, parseCsv, summarizeNumericColumns, type CsvTable } from "@/lib/csv-analysis";
+import { csvEscape, formatAnalysisNumber, parseCsv, profileColumns, summarizeNumericColumns, type CsvTable } from "@/lib/csv-analysis";
 
 export default function DataAnalysisPage() {
   const [table, setTable] = useState<CsvTable | null>(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [chartColumn, setChartColumn] = useState("");
   const summaries = table ? summarizeNumericColumns(table) : [];
-  const chartSummary = summaries[0];
+  const chartSummary = summaries.find((item) => item.column === chartColumn) ?? summaries[0];
   const chartColumnIndex = chartSummary && table ? table.headers.indexOf(chartSummary.column) : -1;
   const chartRows = table && chartSummary ? table.rows.slice(0, 20).map((row, index) => {
     const rawValue = row[chartColumnIndex];
@@ -47,18 +49,24 @@ export default function DataAnalysisPage() {
   }
 
   function exportSummary() {
-    if (!summaries.length) return;
-    const rows = [
+    if (!table) return;
+    const rows: (string | number)[][] = summaries.length ? [
       ["Column", "Count", "Missing", "Mean", "Median", "Minimum", "Maximum"],
       ...summaries.map((item) => [item.column, item.count, item.missing, item.mean, item.median, item.min, item.max]),
+    ] : [
+      ["Column", "Type", "Rows", "Filled", "Missing", "Unique values", "Most common value"],
+      ...profileColumns(table).map((item) => [item.column, item.type, item.rows, item.filled, item.missing, item.unique, item.mostCommon]),
     ];
     const csv = rows.map((row) => row.map(csvEscape).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = "samura-data-summary.csv";
+    document.body.appendChild(anchor);
     anchor.click();
-    URL.revokeObjectURL(url);
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice(summaries.length ? "Numeric summary downloaded." : "Column profile downloaded. This file has no numeric columns, so the export profiles every text column instead.");
   }
 
   return (
@@ -93,7 +101,7 @@ export default function DataAnalysisPage() {
           </section>
 
           {chartSummary && chartRows.length > 0 && <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-7">
-            <h2 className="text-lg font-semibold">Quick chart: {chartSummary.column}</h2>
+            <h2 className="text-lg font-semibold">Quick chart: {chartSummary.column}</h2>{summaries.length > 1 && <div className="mt-3 flex flex-wrap gap-2">{summaries.map((item) => <button key={item.column} type="button" onClick={() => setChartColumn(item.column)} aria-pressed={chartSummary.column === item.column} className={"min-h-11 rounded-xl border px-3 py-2 text-xs font-semibold active:scale-[0.98] " + (chartSummary.column === item.column ? "border-teal-200/50 bg-teal-200/10 text-teal-100" : "border-white/10 text-slate-300 hover:bg-white/[0.05]")}>{item.column}</button>)}</div>}
             <p className="mt-1 text-xs text-slate-500">First 20 rows. Bar length shows absolute magnitude; exact signed values are shown at the right.</p>
             <div className="mt-5 space-y-3">
               {chartRows.map((row, index) => <div key={index} className="grid grid-cols-[minmax(70px,1fr)_2fr_auto] items-center gap-3 text-xs">
@@ -107,8 +115,9 @@ export default function DataAnalysisPage() {
           </section>}
 
           <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-7">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Numeric summary</h2><p className="mt-1 text-xs text-slate-500">Columns containing non-empty text values are excluded from numeric statistics.</p></div><button type="button" onClick={exportSummary} disabled={!summaries.length} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold hover:border-teal-200/30 disabled:opacity-40"><Download size={15} /> Export summary CSV</button></div>
-            {summaries.length ? <div className="overflow-x-auto rounded-xl border border-white/10"><table className="min-w-full text-left text-xs"><thead className="bg-white/[0.05] text-slate-200"><tr>{["Column", "Count", "Missing", "Mean", "Median", "Minimum", "Maximum"].map((label) => <th key={label} className="whitespace-nowrap px-3 py-3 font-semibold">{label}</th>)}</tr></thead><tbody>{summaries.map((item) => <tr key={item.column} className="border-t border-white/[0.07]">{[item.column, item.count, item.missing, item.mean, item.median, item.min, item.max].map((value, i) => <td key={i} className="whitespace-nowrap px-3 py-3 text-slate-300">{typeof value === "number" ? formatAnalysisNumber(value) : value}</td>)}</tr>)}</tbody></table></div> : <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-400">No fully numeric columns were found in this dataset.</p>}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Numeric summary</h2><p className="mt-1 text-xs text-slate-500">Columns containing non-empty text values are excluded from numeric statistics.</p></div><button type="button" onClick={exportSummary} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-200/30 bg-teal-200/[0.08] px-4 py-2.5 text-xs font-semibold text-teal-100 hover:bg-teal-200/[0.14] active:scale-[0.98]"><Download size={15} /> Export summary CSV</button></div>
+            {notice && <p role="status" className="mb-4 rounded-xl border border-teal-300/25 bg-teal-300/[0.07] p-3 text-sm text-teal-100">{notice}</p>}
+            {summaries.length ? <div className="overflow-x-auto rounded-xl border border-white/10"><table className="min-w-full text-left text-xs"><thead className="bg-white/[0.05] text-slate-200"><tr>{["Column", "Count", "Missing", "Mean", "Median", "Minimum", "Maximum"].map((label) => <th key={label} className="whitespace-nowrap px-3 py-3 font-semibold">{label}</th>)}</tr></thead><tbody>{summaries.map((item) => <tr key={item.column} className="border-t border-white/[0.07]">{[item.column, item.count, item.missing, item.mean, item.median, item.min, item.max].map((value, i) => <td key={i} className="whitespace-nowrap px-3 py-3 text-slate-300">{typeof value === "number" ? formatAnalysisNumber(value) : value}</td>)}</tr>)}</tbody></table></div> : <div className="rounded-xl border border-white/10 p-4 text-sm leading-6 text-slate-300"><p className="font-semibold text-white">This file is text data, so there are no numeric statistics.</p><p className="mt-1 text-slate-400">Export still works: it downloads a profile of every column with filled, missing, unique and most common values.</p><ul className="mt-3 space-y-1 text-xs text-slate-400">{table && profileColumns(table).map((item) => <li key={item.column}><strong className="text-slate-200">{item.column}</strong>: {item.filled} filled, {item.missing} missing, {item.unique} unique{item.mostCommon ? ", most common: " + item.mostCommon : ""}</li>)}</ul></div>}
           </section>
         </>}
       </div>

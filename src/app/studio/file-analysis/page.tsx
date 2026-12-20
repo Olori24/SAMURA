@@ -73,10 +73,11 @@ export default function FileAnalysisPage() {
   }
 
   async function analyze() {
-    if (!filename || !content || question.trim().length < 3 || analyzing) return;
+    if (analyzing) return;
+    if (!filename || !content) { setError("Choose a file first, then tap Analyze file."); return; }
+    if (question.trim().length < 3) { setError("Type your question first, at least a few words."); return; }
     setAnalyzing(true);
     setError("");
-    setResult(null);
     try {
       const response = await fetch("/api/files/analyze", {
         method: "POST",
@@ -152,8 +153,8 @@ export default function FileAnalysisPage() {
             <label htmlFor="file-analysis-question" className="mb-2 block text-sm font-semibold text-slate-200">What should SAMURA find out?</label>
             <textarea id="file-analysis-question" value={question} onChange={event => setQuestion(event.target.value.slice(0, 4_000))} maxLength={4_000} rows={3} disabled={analyzing} className="w-full resize-y rounded-xl border border-white/10 bg-[#0b0f18] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-teal-200/40" placeholder="Ask a question about the selected file…"/>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-xl text-xs leading-5 text-slate-500">The extracted text is sent to your configured AI provider only when you select Analyze. Do not submit passwords, credentials, or sensitive personal data.</p>
-              <button type="button" onClick={() => void analyze()} disabled={!filename || !content || question.trim().length < 3 || analyzing || reading} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">{analyzing ? <LoaderCircle size={14} className="animate-spin"/> : <Search size={14}/>} {analyzing ? "Analyzing…" : "Analyze file"}</button>
+              <p className="max-w-xl text-xs leading-5 text-slate-400">{!filename ? "Choose a file first, then tap Analyze file. " : ""}The extracted text is sent to your configured AI provider only when you select Analyze. Do not submit passwords, credentials, or sensitive personal data.</p>
+              <button type="button" onClick={() => void analyze()} disabled={analyzing || reading} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">{analyzing ? <LoaderCircle size={14} className="animate-spin"/> : <Search size={14}/>} {analyzing ? "Analyzing…" : "Analyze file"}</button>
             </div>
           </div>
         </section>
@@ -166,7 +167,7 @@ export default function FileAnalysisPage() {
             <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-200">Analysis report</p><h2 className="mt-1 text-lg font-semibold">{result.filename}</h2><p className="mt-1 text-xs text-slate-500">{result.lineCount.toLocaleString()} source lines · {result.characters.toLocaleString()} characters</p></div>
             <button type="button" onClick={downloadReport} className="rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/[0.05]">Export report</button>
           </div>
-          <div className="prose prose-invert prose-sm max-w-none break-words leading-7 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-white/10 prose-pre:bg-black/30 prose-a:text-teal-200 prose-code:text-teal-200"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: () => null }}>{result.answer}</ReactMarkdown></div>
+          <div className="prose prose-invert prose-sm max-w-none break-words leading-7 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-white/10 prose-pre:bg-black/30 prose-a:text-teal-200 prose-code:text-teal-200"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>, img: () => null }}>{result.answer}</ReactMarkdown></div>
         </article>}
       </div>
     </main>
