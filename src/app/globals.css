@@ -497,7 +497,7 @@ body:has(.samura-memorial) .samura-pwa{display:none}
 .samura-thread{overflow-x:clip}
 .samura-message .prose{overflow-wrap:anywhere}
 @media (max-width:767px){
-  .samura-message-actions button{width:36px;height:36px;justify-content:center;padding:0}
+  .samura-message-actions button{min-width:44px;width:44px;height:44px;justify-content:center;padding:0}
   .samura-message-actions button span{display:none}
   .samura-composer{border-radius:24px}
   .samura-composer-input{min-height:44px!important}
