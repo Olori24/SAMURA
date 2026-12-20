@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAIProviderConfig } from "./provider-config";
+import { getAIProviderConfig, getAIProviderConfigs } from "./provider-config";
 
 const base = {
   SAMURA_AI_PROVIDER: "ollama" as const,
@@ -80,6 +80,25 @@ describe("SAMURA AI provider configuration", () => {
       ...base,
       SAMURA_AI_PROVIDER: "openai",
     })).toThrow("OPENAI_API_KEY");
+  });
+
+  it("builds a fallback chain from every configured hosted key, selected first", () => {
+    const chain = getAIProviderConfigs({
+      ...base,
+      SAMURA_AI_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "test-openrouter-key",
+      GEMINI_API_KEY: "test-gemini-key",
+    });
+    expect(chain.map((c) => c.provider)).toEqual(["openrouter", "gemini"]);
+  });
+
+  it("keeps the chain to the selected provider when no other key is configured", () => {
+    const chain = getAIProviderConfigs({
+      ...base,
+      SAMURA_AI_PROVIDER: "openrouter",
+      OPENROUTER_API_KEY: "test-openrouter-key",
+    });
+    expect(chain.map((c) => c.provider)).toEqual(["openrouter"]);
   });
 
   it("configures OpenAI when explicitly selected and a key is provided", () => {
