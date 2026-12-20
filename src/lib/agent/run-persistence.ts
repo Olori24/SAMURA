@@ -4,8 +4,10 @@ import { getDb } from "@/db";
 import { agentRunAudit, agentRuns, usageRecords } from "@/db/schema";
 import { withUserTransaction } from "@/db/user-transaction";
 import {
-  latestRuns, parseRunEnvelope, RUN_STORE_MODEL, RUN_STORE_PROVIDER, type RunEnvelope,
+  latestRuns, parseRunEnvelope, RUN_STORE_MODEL, RUN_STORE_PROVIDER, STALE_HEARTBEAT_MS,
+  type RunEnvelope,
 } from "./run-store";
+import { destroyDecision } from "./sandbox";
 import { claimPredicateSql } from "./worker-policy";
 
 export type RunActor = "owner" | "worker" | "cron" | "system";
@@ -282,4 +284,108 @@ export async function auditRunEvent(input: {
       detail: input.detail.slice(0, 500),
     });
   });
+}
+
+/** Legacy store model for the content free destroy tombstone. */
+export const SANDBOX_TOMBSTONE_MODEL = "sandbox-tombstone";
+
+export type DestroyRunResult =
+  | { destroyed: true; runId: string }
+  | { destroyed: false; reason: "not_found" | "active"; message: string };
+
+class DestroyConflict extends Error {}
+
+/**
+ * Destroy one run workspace for its owner, in one owner scoped
+ * transaction. Active runs with a fresh heartbeat refuse. The
+ * tombstone is written first with run id, event, actor and time only,
+ * never goal or answer content. It lives in usage_record under its
+ * own model because agent_run_audit rows cascade delete with the
+ * agent_run row, so an audit tombstone there would not survive, and
+ * no migration is approved for this slice. The agent_run row and every
+ * legacy usage_record envelope for the run are deleted in the same
+ * transaction, so the run cannot resurrect from either store. The
+ * table delete is conditional on the observed state and heartbeat, so
+ * a worker claiming the run at the same moment wins and the destroy
+ * rolls back instead of deleting a live run.
+ */
+export async function destroyRun(
+  userId: string,
+  runId: string,
+  now = new Date(),
+): Promise<DestroyRunResult> {
+  try {
+    return await withUserTransaction(userId, async (tx) => {
+      const [tableRow] = await tx
+        .select({ envelope: agentRuns.envelope, state: agentRuns.state, heartbeatAt: agentRuns.heartbeatAt })
+        .from(agentRuns)
+        .where(and(eq(agentRuns.id, runId), eq(agentRuns.userId, userId)))
+        .limit(1);
+      const legacyRows = await tx
+        .select({ metadata: usageRecords.metadata })
+        .from(usageRecords)
+        .where(and(
+          eq(usageRecords.userId, userId),
+          eq(usageRecords.provider, RUN_STORE_PROVIDER),
+          eq(usageRecords.model, RUN_STORE_MODEL),
+          sql`${usageRecords.metadata}->>'runId' = ${runId}`,
+        ));
+      const envelopes = [
+        ...(tableRow ? [parseRunEnvelope(tableRow.envelope)] : []),
+        ...legacyRows.map((row) => parseRunEnvelope(row.metadata)),
+      ].filter((envelope): envelope is RunEnvelope => envelope !== null);
+      if (!tableRow && envelopes.length === 0) {
+        return { destroyed: false as const, reason: "not_found" as const, message: "Run not found." };
+      }
+      const current = latestRuns(envelopes, 1)[0];
+      const state = tableRow?.state ?? current?.state ?? "failed";
+      const heartbeatAt = tableRow?.heartbeatAt?.toISOString() ?? current?.heartbeatAt ?? now.toISOString();
+      const decision = destroyDecision({
+        state, heartbeatAt, staleHeartbeatMs: STALE_HEARTBEAT_MS, now,
+      });
+      if (!decision.ok) {
+        return { destroyed: false as const, reason: "active" as const, message: decision.reason };
+      }
+      await tx.insert(usageRecords).values({
+        userId,
+        provider: RUN_STORE_PROVIDER,
+        model: SANDBOX_TOMBSTONE_MODEL,
+        status: "destroyed",
+        metadata: {
+          kind: "samura_sandbox_tombstone",
+          event: "sandbox_destroyed",
+          runId,
+          actor: "owner",
+          destroyedAt: now.toISOString(),
+        },
+      });
+      if (tableRow) {
+        const deleted = await tx.delete(agentRuns)
+          .where(and(
+            eq(agentRuns.id, runId),
+            eq(agentRuns.userId, userId),
+            eq(agentRuns.state, tableRow.state),
+            eq(agentRuns.heartbeatAt, tableRow.heartbeatAt),
+          ))
+          .returning({ id: agentRuns.id });
+        if (deleted.length !== 1) throw new DestroyConflict("run changed during destroy");
+      }
+      await tx.delete(usageRecords).where(and(
+        eq(usageRecords.userId, userId),
+        eq(usageRecords.provider, RUN_STORE_PROVIDER),
+        eq(usageRecords.model, RUN_STORE_MODEL),
+        sql`${usageRecords.metadata}->>'runId' = ${runId}`,
+      ));
+      return { destroyed: true as const, runId };
+    });
+  } catch (error) {
+    if (error instanceof DestroyConflict) {
+      return {
+        destroyed: false,
+        reason: "active",
+        message: "This run changed while destroy was starting, so nothing was deleted. Refresh and try again.",
+      };
+    }
+    throw error;
+  }
 }

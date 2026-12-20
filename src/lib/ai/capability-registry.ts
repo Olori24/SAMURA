@@ -121,6 +121,19 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       description: "Run JavaScript in an isolated browser worker with no network and a 5 second limit, and explore SAMURA APIs read only. GitHub, Vercel and MCP writes stay approval gated.",
     },
     {
+      id: "logical_sandbox",
+      name: "Logical sandbox per agent run",
+      status: input.runtimeConfigured ? "available" : "needs_configuration",
+      description: "Every agent run carries a named logical sandbox manifest: run scoped owner only workspace, guarded public HTTPS read only with private ranges blocked, browser JavaScript terminal with no network and a 5 second limit, a read tool allowlist copied from the plan, and approval gates for write, publish, deploy, delete, spend and external contact. Studio Agent shows the sandbox panel and event log, exports the full run record, and destroys the run workspace on owner confirm. Terminal runs become destroy eligible after 30 days. Deletion is manual only, and a run waiting for approval never expires.",
+    },
+    {
+      id: "virtual_computer",
+      name: "Separate virtual computer per run",
+      status: "planned",
+      description: "A real browser, container or VM per run is not live today. The sandbox contract is defined, and only the logical sandbox is implemented.",
+      requirement: "An approved sandbox service that proves isolation, network egress control, secret handling, snapshot restore, destroy verification and cost caps",
+    },
+    {
       id: "agent_workflows",
       name: "Agent workflows",
       status: input.runtimeConfigured ? "available" : "needs_configuration",

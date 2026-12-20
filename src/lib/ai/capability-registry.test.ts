@@ -110,4 +110,16 @@ describe("SAMURA capability registry", () => {
     expect(result.find((item) => item.id === "image_generation")?.status).toBe("needs_configuration");
     expect(result.find((item) => item.id === "image_generation")?.requirement).toBeTruthy();
   });
+  it("reports the logical sandbox live and a separate virtual computer planned", () => {
+    const result = buildCapabilityRegistry({
+      runtimeConfigured: true,
+      chatConfigured: true,
+      imageConfigured: false,
+      webSearchConfigured: false,
+    });
+    expect(result.find((item) => item.id === "logical_sandbox")?.status).toBe("available");
+    expect(result.find((item) => item.id === "logical_sandbox")?.description).toContain("30 days");
+    expect(result.find((item) => item.id === "virtual_computer")?.status).toBe("planned");
+    expect(result.find((item) => item.id === "virtual_computer")?.description).toContain("not live today");
+  });
 });
