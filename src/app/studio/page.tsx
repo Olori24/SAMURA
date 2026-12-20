@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Braces, Cable, FileSpreadsheet, FileText, GitPullRequest, ImagePlus, ShieldCheck, Sparkles, FolderKanban } from "lucide-react";
+import { ArrowRight, BookOpen, Braces, Cable, Terminal, FileSpreadsheet, FileText, GitPullRequest, ImagePlus, ShieldCheck, Sparkles, FolderKanban } from "lucide-react";
 
 const items = [
   { title: "Code", eyebrow: "AVAILABLE NOW", description: "Switch to Code mode to generate, explain, review, and debug code with implementation-focused responses.", href: "/chat", icon: Braces, action: "Open Code workspace", ready: true },
@@ -11,6 +11,7 @@ const items = [
   { title: "Capability status", eyebrow: "LIVE CONFIGURATION", description: "See which capabilities are available, need configuration, or are still planned. Status is based on the current server-side registry.", href: "/studio/capabilities", icon: ShieldCheck, action: "View capability status", ready: true },
   { title: "Data analysis", eyebrow: "LOCAL CSV · PRIVATE", description: "Preview CSV data, calculate numeric summaries, and export results. Your file is processed in your browser and is not uploaded by this tool.", href: "/studio/data-analysis", icon: FileSpreadsheet, action: "Open data analysis workspace", ready: true },
   { title: "Web research", eyebrow: "SEARCH SERVICE SETUP", description: "Search public sources, generate source-linked reports, and display Gemini Search suggestions. Requires an administrator-configured Gemini Search or Tavily path.", href: "/studio/research", icon: BookOpen, action: "Open research workspace", ready: true },
+  { title: "Terminal", eyebrow: "SANDBOX · API EXPLORER", description: "Run JavaScript in an isolated browser sandbox with no network, explore SAMURA APIs read only, and jump to GitHub, Vercel, MCP and files. Writes and deploys stop for approval.", href: "/studio/terminal", icon: Terminal, action: "Open terminal", ready: true },
   { title: "Workspace", eyebrow: "PROJECTS · MEMORY · ASSISTANTS", description: "Organise work into projects, control what SAMURA remembers, create custom assistants, keep scheduled-task records, and export your data.", href: "/studio/workspace", icon: FolderKanban, action: "Open workspace", ready: true },
 ];
 
