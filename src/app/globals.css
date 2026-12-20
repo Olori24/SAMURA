@@ -717,3 +717,94 @@ body:has(.samura-memorial) .samura-pwa{display:none}
   .samura-landing-sticky{display:none!important}
   .samura-landing{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 }
+
+/* Slick premium refinement, 20 Dec 2026. Quieter, finer, matched to her
+   note: engraved deep green, lace cream, one gold accent, royal blue kept
+   as a whisper. Her exact artwork and the loved words stay untouched. */
+.samura-landing{
+  background:
+    radial-gradient(ellipse at 82% -14%,rgba(53,217,119,.13),transparent 40%),
+    radial-gradient(ellipse at 0% 30%,rgba(21,87,214,.10),transparent 36%),
+    radial-gradient(ellipse at 50% 112%,rgba(216,179,106,.08),transparent 44%),
+    linear-gradient(180deg,#052419 0%,#041f16 44%,#03170f 100%);
+}
+.samura-landing-nav{
+  max-width:none;padding-inline:max(clamp(18px,4vw,42px),calc((100vw - 1220px)/2 + 42px));
+  background:rgba(4,31,22,.66);backdrop-filter:blur(26px) saturate(1.2);
+  border-bottom:1px solid rgba(216,179,106,.16);box-shadow:none;
+}
+.samura-landing-mark{width:38px;height:38px;border-radius:50%;border-color:rgba(216,179,106,.42);background:rgba(216,179,106,.07);color:#ecd3a0;box-shadow:none}
+.samura-landing-brand{font-size:13px;letter-spacing:.30em}
+.samura-landing-nav nav a{font-size:13.5px;font-weight:600;color:#d7e9dd;padding:10px 14px}
+.samura-landing-nav nav a:hover{background:rgba(247,243,232,.06)}
+.samura-landing-nav .samura-landing-nav-cta{background:var(--virtues-cream);color:#052419}
+.samura-landing-nav .samura-landing-nav-cta:hover{background:#ecd3a0;color:#052419}
+.samura-hero{
+  grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+  gap:clamp(36px,5.5vw,84px);
+  padding-top:clamp(56px,9vh,104px);padding-bottom:clamp(48px,7vh,84px);
+}
+.samura-eyebrow{font-size:11px;letter-spacing:.30em;color:#ecd3a0;font-weight:700}
+.samura-eyebrow svg{color:var(--virtues-gold)}
+.samura-hero h1{
+  margin-top:22px;max-width:640px;
+  font-size:clamp(2.9rem,5vw,4.55rem);line-height:1.02;letter-spacing:-.012em;font-weight:500;
+}
+.samura-hero h1 em{
+  font-style:italic;font-weight:600;color:#ecd3a0;
+  background:none;-webkit-background-clip:initial;background-clip:initial;
+}
+.samura-hero-lede{margin-top:26px;max-width:540px;font-size:1.05rem;line-height:1.82;color:#c9ded1}
+.samura-hero-actions{gap:12px;margin-top:36px}
+.samura-primary-cta,.samura-secondary-cta{min-height:52px;padding:14px 28px;font-size:14.5px;font-weight:700;letter-spacing:.01em}
+.samura-primary-cta{
+  background:linear-gradient(180deg,#fbf7ec,var(--virtues-cream));color:#052419;
+  box-shadow:0 16px 40px rgba(0,0,0,.34),inset 0 1px 0 #fff;
+}
+.samura-primary-cta:hover{background:#ecd3a0;transform:translateY(-1px)}
+.samura-secondary-cta{border:1px solid rgba(216,179,106,.38);background:transparent;color:#f0e6cf}
+.samura-secondary-cta:hover{border-color:rgba(216,179,106,.66);background:rgba(216,179,106,.08)}
+.samura-hero-note{margin-top:22px;font-size:12.5px;color:#8fb3a0}
+.samura-currency-note:before{
+  inset:-30px -10px auto;height:80%;
+  background:radial-gradient(ellipse at 50% 46%,rgba(216,179,106,.20),rgba(53,217,119,.10) 52%,transparent 74%);
+  filter:blur(26px);
+}
+.samura-currency-note-frame{
+  border-radius:8px;border:1px solid rgba(216,179,106,.55);
+  box-shadow:0 44px 96px rgba(0,0,0,.50),0 14px 36px rgba(0,0,0,.34),0 0 0 1px rgba(4,31,22,.9),0 0 0 2px rgba(216,179,106,.20);
+  transform:rotate(-.4deg);
+}
+.samura-currency-note-frame:hover{transform:rotate(0deg) translateY(-3px)}
+.samura-currency-note-shine{background:linear-gradient(112deg,transparent 38%,rgba(255,255,255,.10) 50%,transparent 64%)}
+.samura-currency-note figcaption{margin-top:22px;padding-top:16px;border-top:1px solid rgba(216,179,106,.22)}
+.samura-currency-note figcaption strong{font-size:1.7rem;font-weight:600}
+.samura-currency-note figcaption small{color:#a9cbb8;font-size:10.5px;letter-spacing:.24em}
+.samura-currency-note figcaption a{border-color:rgba(216,179,106,.36);background:transparent;color:#ecd3a0;font-size:12.5px}
+.samura-currency-note-legal{color:#6f9780;font-size:11px}
+.samura-virtues-ribbon{
+  padding:18px clamp(18px,4vw,42px);
+  border-block:1px solid rgba(216,179,106,.18);background:transparent;
+  font-size:1.18rem;color:#e9dfc6;letter-spacing:.06em;
+}
+.samura-virtues-ribbon i{width:5px;height:5px;box-shadow:none;background:var(--virtues-gold)}
+.samura-pains h2,.samura-capabilities h2,.samura-trust h2,.samura-final h2{
+  font-size:clamp(2rem,3.9vw,3.2rem);line-height:1.08;font-weight:500;letter-spacing:-.01em;
+}
+.samura-brief{border-radius:20px;border-color:rgba(216,179,106,.20);background:linear-gradient(155deg,rgba(247,243,232,.045),rgba(10,92,54,.16) 55%,rgba(21,87,214,.06));box-shadow:0 30px 80px rgba(0,0,0,.30)}
+.samura-capability-grid{gap:14px}
+.samura-capability-grid article{border-radius:18px;border-color:rgba(185,255,210,.13);background:linear-gradient(155deg,rgba(247,243,232,.04),rgba(10,92,54,.14) 60%,rgba(21,87,214,.05));box-shadow:none}
+.samura-capability-grid article:hover{transform:translateY(-2px);border-color:rgba(216,179,106,.40)}
+.samura-capability-icon{width:44px;height:44px}
+.samura-trust ul{border-radius:20px;border-color:rgba(216,179,106,.18);background:linear-gradient(155deg,rgba(247,243,232,.04),rgba(10,92,54,.14))}
+.samura-memorial-band h2{font-weight:500}
+@media (max-width:900px){
+  .samura-hero{gap:26px;padding-top:40px;padding-bottom:44px}
+  .samura-hero-copy h1{font-size:clamp(2.55rem,11.5vw,3.5rem);line-height:1.04}
+  .samura-currency-note-frame{border-radius:7px;box-shadow:0 30px 72px rgba(0,0,0,.48),0 10px 28px rgba(0,0,0,.32),0 0 0 1px rgba(4,31,22,.9),0 0 0 2px rgba(216,179,106,.20)}
+  .samura-hero-lede{font-size:1rem;line-height:1.78}
+  .samura-hero-actions{margin-top:4px}
+}
+@media (prefers-reduced-motion:reduce){
+  .samura-currency-note-frame:hover{transform:rotate(-.4deg)}
+}
