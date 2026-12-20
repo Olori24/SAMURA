@@ -254,3 +254,48 @@ button,a,input,textarea,select{touch-action:manipulation}
   .samura-composer-actions button{min-height:40px}
   .samura-pwa{left:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-width:calc(100vw - 20px)}
 }
+
+/* Skills layer 2026-12-20: floating pill tab bar, premium loaders, micro
+   animations. One loader family (skeleton + thinking dots + button state),
+   one hero micro moment per flow (success pop), transform/opacity only. */
+.samura-tabbar{display:none}
+@media (max-width:767px){
+  .samura-tabbar{position:fixed;z-index:15;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:4px;padding:6px;border:1px solid rgba(183,199,230,.16);border-radius:999px;background:rgba(11,15,24,.96);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  .samura-tabbar[data-hidden="true"]{display:none}
+  .samura-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:52px;min-width:44px;border-radius:999px;color:#9aa5ba;font-size:11px;font-weight:500;transition:transform .12s ease-out,opacity .2s ease-out}
+  .samura-tab:active{transform:scale(.97)}
+  .samura-tab[data-active="true"]{background:rgba(168,240,208,.14);color:var(--accent);font-weight:700}
+  .samura-tab-dot{width:4px;height:4px;border-radius:999px;background:transparent}
+  .samura-tab[data-active="true"] .samura-tab-dot{background:var(--accent)}
+  .samura-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* Reserve space so the bar never covers composer, save buttons or toasts. */
+  .samura-composer-dock{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body:has(.samura-tabbar[data-hidden="true"]) .samura-composer-dock{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .samura-studio-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  body:has(.samura-tabbar) .samura-pwa{bottom:calc(88px + env(safe-area-inset-bottom))}
+  /* Restore 44pt targets the compact composer pass reduced to 40px. */
+  .samura-topbar button,.samura-topbar a,.samura-composer-actions button{min-height:44px;min-width:44px}
+}
+.samura-skeleton{position:relative;overflow:hidden;border-radius:10px;background:rgba(183,199,230,.10)}
+.samura-skeleton::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(244,246,251,.08) 50%,transparent 80%);transform:translateX(-100%);animation:samura-shimmer 1.6s ease-in-out infinite}
+@keyframes samura-shimmer{to{transform:translateX(100%)}}
+.samura-thinking{display:inline-flex;gap:4px}
+.samura-thinking span{width:6px;height:6px;border-radius:999px;background:var(--accent);opacity:.35;animation:samura-dot 1.2s ease-in-out infinite}
+.samura-thinking span:nth-child(2){animation-delay:.15s}
+.samura-thinking span:nth-child(3){animation-delay:.3s}
+@keyframes samura-dot{0%,100%{transform:scale(1);opacity:.35}50%{transform:scale(1.35);opacity:1}}
+.samura-press{transition:transform .12s ease-out,opacity .2s ease-out}
+.samura-press:active:not(:disabled){transform:scale(.97)}
+.samura-success-pop{animation:samura-success .45s ease-out both}
+@keyframes samura-success{from{opacity:0;transform:scale(.96)}60%{opacity:1;transform:scale(1.02)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .samura-skeleton::after,.samura-thinking span,.samura-success-pop,.animate-spin{animation:none!important}
+  .samura-tab,.samura-press{transition:none!important}
+  .samura-tab:active,.samura-press:active:not(:disabled){transform:none}
+}
+@media (forced-colors:active){
+  .samura-tabbar,.samura-skeleton{border:1px solid ButtonText}
+  .samura-tab[data-active="true"]{outline:2px solid Highlight;outline-offset:-2px}
+  .samura-skeleton::after{display:none}
+  .samura-thinking span{background:ButtonText;opacity:1}
+}

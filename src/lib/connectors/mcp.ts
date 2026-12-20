@@ -2,13 +2,26 @@ export function validateMcpUrl(raw: string): URL {
   let url: URL;
   try { url = new URL(raw); } catch { throw new Error("Enter a valid MCP server URL."); }
   if (url.protocol !== "https:") throw new Error("MCP server URL must use HTTPS.");
-  const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) throw new Error("MCP server must be a public HTTPS endpoint.");
+  if (url.username || url.password) throw new Error("MCP server URL must not contain credentials.");
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".home.arpa")) throw new Error("MCP server must be a public HTTPS endpoint.");
   const v4 = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) throw new Error("MCP server must be a public HTTPS endpoint.");
+    const [a, b, c] = [Number(v4[1]), Number(v4[2]), Number(v4[3])];
+    // Private, loopback, link-local, CGNAT, benchmarking, documentation,
+    // multicast and reserved ranges are never a public MCP endpoint.
+    const blocked = a === 0 || a === 10 || a === 127 || a >= 224
+      || (a === 100 && b >= 64 && b <= 127)
+      || (a === 169 && b === 254)
+      || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && (b === 168 || (b === 0 && (c === 0 || c === 2))))
+      || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
+      || (a === 203 && b === 0 && c === 113);
+    if (blocked) throw new Error("MCP server must be a public HTTPS endpoint.");
   }
+  // IPv6 literals (including loopback, ULA, link-local and v4-mapped forms)
+  // are rejected until DNS-resolved address checking exists; a public
+  // hostname that resolves to a private address remains a known gap.
   if (host.includes(":")) throw new Error("MCP server must be a public HTTPS endpoint.");
   return url;
 }
