@@ -499,54 +499,221 @@ body:has(.samura-memorial) .samura-pwa{display:none}
   .samura-composer-input{min-height:44px!important}
 }
 
-/* Samurat Akande memorial note. Premium currency note craft, reverent and
-   commemorative only: guilloche line work, engraved oval portrait zoomed
-   close, gold foil seal, security thread, microtext. Her photograph itself
-   is untouched. No denomination, no dates, no invented biography. */
-.samura-memorial-note-figure{width:min(440px,100%);perspective:1200px}
-.samura-banknote{position:relative;overflow:hidden;aspect-ratio:.68;border-radius:18px;padding:26px 26px 52px;color:#f2e7cd;background:
-  radial-gradient(ellipse at 50% 34%,rgba(240,205,140,.20),transparent 46%),
-  radial-gradient(ellipse at 12% 88%,rgba(46,116,96,.34),transparent 52%),
-  radial-gradient(ellipse at 92% 8%,rgba(38,76,140,.30),transparent 50%),
-  repeating-radial-gradient(circle at 50% 38%,rgba(216,179,106,.055) 0 1px,transparent 1px 7px),
-  repeating-linear-gradient(115deg,rgba(246,241,231,.022) 0 1px,transparent 1px 6px),
-  linear-gradient(160deg,#0b211b 0%,#0a1626 48%,#07130f 100%);
-  border:1px solid rgba(232,201,138,.72);
-  box-shadow:0 54px 120px rgba(0,0,0,.58),0 18px 44px rgba(0,0,0,.42),inset 0 0 0 6px rgba(4,12,10,.72),inset 0 0 0 7px rgba(216,179,106,.42),inset 0 0 0 13px rgba(4,12,10,.55),inset 0 0 0 14px rgba(216,179,106,.20),inset 0 1px 0 rgba(255,244,214,.28);
-  transform:rotate(-1.1deg);transition:transform .45s cubic-bezier(.22,1,.36,1)}
-.samura-banknote:hover{transform:rotate(0deg) translateY(-4px)}
-.samura-banknote:before{content:"";position:absolute;inset:18px;border:1px solid rgba(216,179,106,.34);border-radius:10px;pointer-events:none;background:
-  repeating-radial-gradient(circle at 0 0,transparent 0 9px,rgba(216,179,106,.10) 9px 10px,transparent 10px 18px),
-  repeating-radial-gradient(circle at 100% 100%,transparent 0 9px,rgba(216,179,106,.10) 9px 10px,transparent 10px 18px)}
-.samura-banknote:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 30%,rgba(255,242,205,.10) 46%,rgba(147,197,253,.06) 54%,transparent 68%);mix-blend-mode:screen}
-.samura-banknote-corner{position:absolute;width:54px;height:54px;pointer-events:none;opacity:.92;background:
-  radial-gradient(circle at center,transparent 0 7px,rgba(216,179,106,.75) 7px 8px,transparent 8px 13px,rgba(216,179,106,.45) 13px 14px,transparent 14px 20px,rgba(216,179,106,.28) 20px 21px,transparent 21px),
-  conic-gradient(from 0deg,transparent 0 12deg,rgba(216,179,106,.34) 12deg 14deg,transparent 14deg 42deg,rgba(216,179,106,.34) 42deg 44deg,transparent 44deg 72deg,rgba(216,179,106,.34) 72deg 74deg,transparent 74deg 102deg,rgba(216,179,106,.34) 102deg 104deg,transparent 104deg 132deg,rgba(216,179,106,.34) 132deg 134deg,transparent 134deg 162deg,rgba(216,179,106,.34) 162deg 164deg,transparent 164deg 192deg,rgba(216,179,106,.34) 192deg 194deg,transparent 194deg 222deg,rgba(216,179,106,.34) 222deg 224deg,transparent 224deg 252deg,rgba(216,179,106,.34) 252deg 254deg,transparent 254deg 282deg,rgba(216,179,106,.34) 282deg 284deg,transparent 284deg 312deg,rgba(216,179,106,.34) 312deg 314deg,transparent 314deg 342deg,rgba(216,179,106,.34) 342deg 344deg,transparent 344deg 360deg);
-  border-radius:50%}
-.samura-banknote-corner-tl{left:12px;top:12px}
-.samura-banknote-corner-tr{right:12px;top:12px}
-.samura-banknote-corner-bl{left:12px;bottom:12px}
-.samura-banknote-corner-br{right:12px;bottom:12px}
-.samura-banknote-thread{position:absolute;top:0;bottom:0;left:16%;width:9px;pointer-events:none;background:linear-gradient(180deg,rgba(216,179,106,.08),rgba(255,226,160,.52) 22%,rgba(112,221,177,.34) 48%,rgba(255,226,160,.50) 74%,rgba(216,179,106,.08));box-shadow:0 0 18px rgba(216,179,106,.30);opacity:.72}
-.samura-banknote-watermark{position:absolute;right:-18px;top:38%;font-family:"Cormorant Garamond",Georgia,serif;font-size:9.5rem;font-weight:600;line-height:1;letter-spacing:-.08em;color:rgba(246,241,231,.045);pointer-events:none;user-select:none}
-.samura-banknote-top{position:relative;z-index:2;display:flex;justify-content:space-between;gap:16px;margin:2px 8px 0;font-size:11px;font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:#e8cf96}
-.samura-banknote-top span:last-child{letter-spacing:.22em;color:rgba(232,207,150,.78)}
-.samura-banknote-inscription{position:relative;z-index:2;margin:22px 0 0;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:500;font-size:1.55rem;line-height:1;color:#f0dcb0;text-shadow:0 1px 0 rgba(0,0,0,.55),0 0 24px rgba(216,179,106,.24)}
-.samura-banknote-oval{position:relative;z-index:1;width:min(318px,82%);aspect-ratio:.78;margin:20px auto 0;overflow:hidden;border-radius:50%;background:#08111d;border:1px solid rgba(240,214,156,.86);box-shadow:0 0 0 7px rgba(5,16,13,.82),0 0 0 8px rgba(216,179,106,.55),0 0 0 15px rgba(5,16,13,.58),0 0 0 16px rgba(216,179,106,.24),0 30px 70px rgba(0,0,0,.50),inset 0 0 70px rgba(0,0,0,.34)}
-.samura-banknote-photo{transform:scale(1.68);transform-origin:64% 25%;object-position:64% 24%;filter:saturate(1.04) contrast(1.03)}
-.samura-banknote-engraving{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,244,214,.055) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(3,8,12,.38) 100%);mix-blend-mode:overlay}
-.samura-banknote-seal{position:absolute;z-index:3;right:34px;bottom:76px;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;font-family:"Cormorant Garamond",Georgia,serif;font-size:1.45rem;font-weight:700;letter-spacing:.04em;color:#2a1c05;background:radial-gradient(circle at 32% 28%,#fff3cf 0,#ecd3a0 30%,#c9a45c 58%,#8a6a2f 82%,#e5c887 100%);border:1px solid rgba(255,240,205,.82);box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 0 0 5px rgba(90,64,20,.20),inset 0 0 0 6px rgba(255,244,214,.55),inset 0 -12px 22px rgba(90,64,20,.30)}
-.samura-banknote-microtext{position:absolute;z-index:2;left:42px;right:42px;bottom:25px;margin:0;overflow:hidden;white-space:nowrap;text-align:center;font-size:7.5px;font-weight:800;letter-spacing:.30em;text-transform:uppercase;color:rgba(232,207,150,.62)}
-.samura-memorial-note-figure figcaption{margin-top:28px}
-@media (max-width:900px){
-  .samura-memorial-note-figure{width:min(380px,92vw)}
-  .samura-banknote{padding:22px 20px 48px;transform:rotate(-.7deg)}
-  .samura-banknote-top{font-size:9.5px;letter-spacing:.26em}
-  .samura-banknote-top span:last-child{letter-spacing:.16em}
-  .samura-banknote-inscription{font-size:1.38rem;margin-top:18px}
-  .samura-banknote-oval{width:min(292px,84%);margin-top:17px}
-  .samura-banknote-seal{right:26px;bottom:68px;width:62px;height:62px;font-size:1.25rem}
-  .samura-banknote-microtext{left:34px;right:34px;bottom:22px}
+/* Central Bank of Virtues edition, 20 Dec 2026. The supplied Samurat
+   Akande currency note artwork is the visual anchor for landing and
+   memorial: deep engraved green, bright note green, royal blue from her
+   headwrap and dress, white lace cream, and gold. The previous CSS made
+   note is removed. The artwork itself is shown exact and untouched. */
+:root{
+  --virtues-deep:#041f16;
+  --virtues-green:#0a5c36;
+  --virtues-bright:#35d977;
+  --virtues-mint:#b9ffd2;
+  --virtues-blue:#1557d6;
+  --virtues-sky:#8fc1ff;
+  --virtues-cream:#f7f3e8;
+  --virtues-gold:#d8b36a;
 }
-@media (prefers-reduced-motion:reduce){.samura-banknote{transition:none}.samura-banknote:hover{transform:rotate(-1.1deg)}}
-@media (forced-colors:active){.samura-banknote,.samura-banknote-oval,.samura-banknote-seal{border:1px solid CanvasText}.samura-banknote-thread,.samura-banknote-watermark{display:none}}
+.samura-landing,.samura-memorial{
+  background:
+    radial-gradient(ellipse at 84% -10%,rgba(53,217,119,.24),transparent 42%),
+    radial-gradient(ellipse at 4% 26%,rgba(21,87,214,.20),transparent 38%),
+    radial-gradient(ellipse at 50% 108%,rgba(216,179,106,.13),transparent 46%),
+    repeating-radial-gradient(circle at 88% 4%,rgba(185,255,210,.045) 0 1px,transparent 1px 9px),
+    repeating-radial-gradient(circle at 6% 62%,rgba(143,193,255,.04) 0 1px,transparent 1px 11px),
+    linear-gradient(180deg,#062a1d 0%,var(--virtues-deep) 42%,#03170f 100%);
+  color:var(--virtues-cream);
+}
+.samura-landing-nav,.samura-memorial .samura-landing-nav{
+  background:rgba(4,31,22,.78);
+  border-bottom:1px solid rgba(185,255,210,.16);
+  box-shadow:0 1px 0 rgba(216,179,106,.10);
+}
+.samura-landing-mark{
+  border-color:rgba(216,179,106,.48);
+  background:linear-gradient(145deg,rgba(53,217,119,.20),rgba(21,87,214,.18));
+  color:var(--virtues-mint);
+  box-shadow:inset 0 0 0 1px rgba(247,243,232,.08),0 10px 28px rgba(0,0,0,.28);
+}
+.samura-landing-brand{letter-spacing:.22em;color:var(--virtues-cream)}
+.samura-landing-nav nav a{color:#cfe8d8}
+.samura-landing-nav nav a:hover{background:rgba(185,255,210,.09);color:#fff}
+.samura-landing-nav .samura-landing-nav-cta{background:linear-gradient(120deg,var(--virtues-bright),#8bf0ae);color:#032114}
+.samura-hero{
+  grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);
+  gap:clamp(30px,5vw,68px);
+  padding-top:clamp(44px,7vh,84px);
+  padding-bottom:clamp(34px,5vh,58px);
+}
+.samura-eyebrow{color:var(--virtues-mint)}
+.samura-hero h1,.samura-pains h2,.samura-capabilities h2,.samura-trust h2,.samura-final h2{
+  font-family:"Cormorant Garamond",Georgia,serif;
+  font-weight:600;
+  letter-spacing:-.018em;
+  color:var(--virtues-cream);
+}
+.samura-hero h1{font-size:clamp(3.4rem,6.8vw,6.2rem);line-height:.94}
+.samura-hero h1 em{
+  font-style:italic;
+  background:linear-gradient(100deg,#8bf0ae 0%,var(--virtues-bright) 34%,var(--virtues-sky) 72%,#ecd3a0 100%);
+  -webkit-background-clip:text;background-clip:text;
+}
+.samura-hero-lede,.samura-section-lede,.samura-pain-list p,.samura-capability-grid article>p:last-of-type,.samura-trust>div>p:last-child{color:#c4dccf}
+.samura-hero-note{color:#93b8a4}
+.samura-primary-cta{
+  background:linear-gradient(120deg,#8bf0ae,var(--virtues-bright) 58%,#19b864);
+  color:#032114;
+  box-shadow:0 18px 44px rgba(53,217,119,.24),inset 0 1px 0 rgba(255,255,255,.55);
+}
+.samura-secondary-cta{border-color:rgba(143,193,255,.38);background:rgba(21,87,214,.12);color:#eaf2ff}
+.samura-secondary-cta:hover{border-color:rgba(216,179,106,.58);background:rgba(216,179,106,.10)}
+.samura-currency-note{position:relative;margin:0;min-width:0}
+.samura-currency-note:before{
+  content:"";position:absolute;inset:-22px -14px auto;height:72%;
+  background:radial-gradient(ellipse at 50% 42%,rgba(53,217,119,.34),rgba(21,87,214,.16) 48%,transparent 72%);
+  filter:blur(18px);pointer-events:none;
+}
+.samura-currency-note-frame{
+  position:relative;overflow:hidden;border-radius:14px;
+  border:1px solid rgba(216,179,106,.72);
+  background:#eaffef;
+  box-shadow:0 54px 120px rgba(0,0,0,.52),0 18px 48px rgba(0,0,0,.38),0 0 0 6px rgba(4,31,22,.86),0 0 0 7px rgba(185,255,210,.34),0 0 0 13px rgba(4,31,22,.62),0 0 0 14px rgba(216,179,106,.22);
+  transform:rotate(-.65deg);
+  transition:transform .45s cubic-bezier(.22,1,.36,1),box-shadow .45s ease;
+}
+.samura-currency-note-frame:hover{transform:rotate(0deg) translateY(-4px)}
+.samura-currency-note-image{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.samura-currency-note-shine{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(112deg,transparent 32%,rgba(255,255,255,.16) 47%,rgba(143,193,255,.08) 55%,transparent 69%);
+  mix-blend-mode:screen;
+}
+.samura-currency-note figcaption{
+  position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:18px;
+  margin-top:24px;padding-top:18px;border-top:1px solid rgba(216,179,106,.28);
+}
+.samura-currency-note figcaption strong{
+  display:block;font-family:"Cormorant Garamond",Georgia,serif;font-size:2rem;font-weight:600;line-height:1;color:var(--virtues-cream);
+}
+.samura-currency-note figcaption small{
+  display:block;margin-top:7px;color:var(--virtues-mint);font-size:11px;font-weight:800;letter-spacing:.20em;text-transform:uppercase;line-height:1.6;
+}
+.samura-currency-note figcaption a{
+  display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;min-height:46px;
+  border:1px solid rgba(216,179,106,.44);border-radius:999px;padding:11px 17px;
+  color:#ecd3a0;font-size:13px;font-weight:800;background:rgba(216,179,106,.07);
+  transition:background .18s ease,transform .15s ease;
+}
+.samura-currency-note figcaption a:hover{background:rgba(216,179,106,.14)}
+.samura-currency-note-legal{margin:12px 0 0;color:#7fa892;font-size:11.5px;letter-spacing:.04em}
+.samura-virtues-ribbon{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:14px 20px;
+  max-width:1220px;margin:0 auto;padding:20px clamp(18px,4vw,42px);
+  border-block:1px solid rgba(185,255,210,.16);
+  background:linear-gradient(90deg,transparent,rgba(53,217,119,.08),rgba(21,87,214,.08),transparent);
+  color:#d9f5e3;font-family:"Cormorant Garamond",Georgia,serif;font-size:1.28rem;font-style:italic;font-weight:600;letter-spacing:.04em;text-align:center;
+}
+.samura-virtues-ribbon i{width:7px;height:7px;transform:rotate(45deg);background:var(--virtues-gold);box-shadow:0 0 14px rgba(216,179,106,.62)}
+.samura-brief-wrap{max-width:1220px;margin:0 auto;padding:clamp(34px,5vh,58px) clamp(18px,4vw,42px) 0}
+.samura-brief{
+  border-color:rgba(185,255,210,.20);border-radius:26px;
+  background:
+    repeating-radial-gradient(circle at 96% 0%,rgba(185,255,210,.055) 0 1px,transparent 1px 8px),
+    linear-gradient(145deg,rgba(10,92,54,.34),rgba(21,87,214,.14) 58%,rgba(247,243,232,.035));
+  box-shadow:0 36px 100px rgba(0,0,0,.34),inset 0 0 0 1px rgba(216,179,106,.08);
+}
+.samura-brief-head{color:#a9cbb8}
+.samura-brief-tag{border-color:rgba(216,179,106,.48);color:#ecd3a0}
+.samura-brief-title{font-family:"Cormorant Garamond",Georgia,serif;font-size:clamp(1.9rem,3vw,2.5rem);font-weight:600;color:var(--virtues-cream)}
+.samura-brief li{border-top-color:rgba(185,255,210,.13)}
+.samura-brief-dot{background:var(--virtues-bright);box-shadow:0 0 0 6px rgba(53,217,119,.12)}
+.samura-brief small{color:#a9cbb8}
+.samura-brief-state{background:rgba(53,217,119,.13);color:var(--virtues-mint)}
+.samura-brief-link{color:var(--virtues-mint)}
+.samura-pain-list{border-top-color:rgba(185,255,210,.16)}
+.samura-pain-list article{border-bottom-color:rgba(185,255,210,.16)}
+.samura-pain-number{-webkit-text-stroke:1px rgba(216,179,106,.82)}
+.samura-pain-list h3{font-family:"Cormorant Garamond",Georgia,serif;font-size:clamp(1.55rem,2.6vw,2.15rem);font-weight:600;color:var(--virtues-cream)}
+.samura-capability-grid article{
+  border-color:rgba(185,255,210,.17);border-radius:22px;
+  background:
+    repeating-radial-gradient(circle at 100% 0%,rgba(185,255,210,.05) 0 1px,transparent 1px 8px),
+    linear-gradient(150deg,rgba(10,92,54,.30),rgba(21,87,214,.11) 62%,rgba(247,243,232,.03));
+}
+.samura-capability-grid article:hover{border-color:rgba(216,179,106,.48);background-color:rgba(53,217,119,.05)}
+.samura-capability-icon{border-color:rgba(216,179,106,.38);background:rgba(216,179,106,.09);color:#ecd3a0;border-radius:50%}
+.samura-capability-label{color:var(--virtues-mint)}
+.samura-capability-grid h3{font-family:"Cormorant Garamond",Georgia,serif;font-size:1.65rem;font-weight:600;color:var(--virtues-cream)}
+.samura-capability-grid a{color:var(--virtues-mint)}
+.samura-trust ul{border-color:rgba(185,255,210,.17);background:linear-gradient(150deg,rgba(10,92,54,.28),rgba(21,87,214,.10));border-radius:24px}
+.samura-trust li{border-top-color:rgba(185,255,210,.13);color:#ecd3a0}
+.samura-trust strong{color:var(--virtues-cream)}
+.samura-trust small{color:#a9cbb8}
+.samura-memorial-band{border-top-color:rgba(216,179,106,.24)}
+.samura-memorial-band>p{color:#c4dccf}
+.samura-memorial-band-link{border-color:rgba(216,179,106,.48);color:#ecd3a0;background:rgba(216,179,106,.06)}
+.samura-final{border-top-color:rgba(185,255,210,.16)}
+.samura-landing-footer{border-top-color:rgba(185,255,210,.14);color:#8fb3a0}
+.samura-landing-footer a{color:#c4dccf}
+.samura-landing-footer a:hover{background:rgba(185,255,210,.08)}
+.samura-landing-sticky .samura-primary-cta{box-shadow:0 22px 54px rgba(0,0,0,.46),0 10px 34px rgba(53,217,119,.24)}
+/* Memorial synchronised to the same note. */
+.samura-memorial:before{background-image:radial-gradient(rgba(185,255,210,.055) 1px,transparent 1.4px)}
+.samura-memorial-hero{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);max-width:1280px}
+.samura-memorial-hero:before,.samura-memorial-hero:after{display:none}
+.samura-memorial-eyebrow{color:var(--virtues-mint)}
+.samura-memorial-for{color:#ecd3a0}
+.samura-memorial-hero h1 em{background:linear-gradient(100deg,#8bf0ae,var(--virtues-sky) 68%,#ecd3a0);-webkit-background-clip:text;background-clip:text}
+.samura-memorial-lede{color:#c4dccf}
+.samura-memorial-dedication{color:#ecd3a0}
+.samura-memorial-letter{
+  border-color:rgba(216,179,106,.30);
+  background:
+    repeating-radial-gradient(circle at 100% 0%,rgba(185,255,210,.05) 0 1px,transparent 1px 9px),
+    linear-gradient(160deg,rgba(247,243,232,.07),rgba(10,92,54,.20) 48%,rgba(21,87,214,.08));
+}
+.samura-memorial-letter>p{color:#dcebe2}
+.samura-memorial-vow-grid article{
+  border-color:rgba(185,255,210,.18);
+  background:linear-gradient(155deg,rgba(10,92,54,.32),rgba(21,87,214,.11) 64%,rgba(247,243,232,.03));
+}
+.samura-memorial-vow-grid article:hover{border-color:rgba(216,179,106,.46)}
+.samura-memorial-vow-grid p{color:#b7d2c2}
+.samura-memorial-close{border-top-color:rgba(216,179,106,.22)}
+.samura-memorial-cta{background:linear-gradient(120deg,#8bf0ae,var(--virtues-bright));color:#032114}
+@media (max-width:900px){
+  .samura-hero{grid-template-columns:1fr;padding-top:38px}
+  .samura-hero h1{font-size:clamp(3.15rem,14vw,4.6rem)}
+  .samura-currency-note{width:100%}
+  .samura-currency-note-frame{border-radius:10px;box-shadow:0 34px 84px rgba(0,0,0,.50),0 14px 36px rgba(0,0,0,.36),0 0 0 4px rgba(4,31,22,.88),0 0 0 5px rgba(185,255,210,.34),0 0 0 9px rgba(4,31,22,.62),0 0 0 10px rgba(216,179,106,.22)}
+  .samura-memorial-hero{grid-template-columns:1fr;text-align:center}
+  .samura-memorial-hero .samura-currency-note{text-align:left}
+}
+@media (max-width:767px){
+  .samura-hero-actions .samura-primary-cta,.samura-hero-actions .samura-secondary-cta{flex:1 1 150px}
+  .samura-currency-note figcaption{align-items:flex-start;flex-direction:column;gap:14px;margin-top:20px}
+  .samura-currency-note figcaption a{min-height:48px}
+  .samura-virtues-ribbon{gap:10px 14px;font-size:1.12rem;padding-inline:16px}
+  .samura-brief-wrap{padding-inline:16px}
+  .samura-brief{padding:21px;border-radius:22px}
+}
+@media (prefers-reduced-motion:reduce){
+  .samura-currency-note-frame{transition:none}
+  .samura-currency-note-frame:hover{transform:rotate(-.65deg)}
+}
+@media (forced-colors:active){
+  .samura-currency-note-frame,.samura-brief,.samura-capability-grid article,.samura-trust ul{border:1px solid CanvasText}
+  .samura-currency-note-shine{display:none}
+}
+@media (max-width:900px){
+  .samura-hero{display:flex;flex-direction:column;gap:24px;padding-top:34px}
+  .samura-hero-copy{display:contents}
+  .samura-hero-copy .samura-eyebrow{order:1}
+  .samura-hero-copy h1{order:2;margin-top:0;font-size:clamp(3rem,13.5vw,4.2rem)}
+  .samura-hero .samura-currency-note{order:3;width:100%}
+  .samura-hero-copy .samura-hero-lede{order:4;margin-top:0}
+  .samura-hero-copy .samura-hero-actions{order:5;margin-top:0}
+  .samura-hero-copy .samura-hero-note{order:6;margin-top:0}
+  .samura-landing-sticky{display:none!important}
+  .samura-landing{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+}

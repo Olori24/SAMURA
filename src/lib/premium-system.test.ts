@@ -7,6 +7,7 @@ const login = readFileSync(new URL("../app/login/page.tsx", import.meta.url), "u
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
 const memorial = readFileSync(new URL("../app/memorial/page.tsx", import.meta.url), "utf8");
+const currencyNote = readFileSync(new URL("../components/currency-note.tsx", import.meta.url), "utf8");
 const chatSource = chat;
 const loginSource = login;
 
@@ -51,7 +52,7 @@ describe("SAMURA premium system", () => {
   });
 
   it("service worker never hides a new landing behind the old shell", () => {
-    expect(worker).toContain('const CACHE = "samura-shell-v4"');
+    expect(worker).toContain('const CACHE = "samura-shell-v5"');
     expect(worker).toContain('if (url.pathname !== "/")');
   });
 
@@ -59,22 +60,27 @@ describe("SAMURA premium system", () => {
     expect(memorial).toContain("For my mother.");
     expect(memorial).toContain("Samurat");
     expect(memorial).toContain("Akande");
-    expect(memorial).toContain("/memorial/portrait.jpg");
+    expect(currencyNote).toContain("/memorial/currency-note.png");
+    expect(currencyNote).toContain("A woman of virtue and strength");
+    expect(currencyNote).toContain("Not legal tender");
+    expect(landing).toContain("CurrencyNote");
+    expect(landing).toContain("Central Bank of Virtues edition");
+    expect(landing).toContain("Unity and Progress");
+    expect(memorial).toContain("CurrencyNote");
     expect(memorial).toContain("Samurat Akande");
     expect(landing).toContain("Samurat Akande");
     expect(memorial).toContain("Bolaji Waliu Akande");
     expect(memorial).toContain("Rest well, Mum.");
-    expect(memorial).toContain("samura-banknote");
-    expect(memorial).toContain("Memorial edition");
-    expect(css).toContain(".samura-banknote-photo{transform:scale(1.68)");
-    expect(css).toContain(".samura-banknote-engraving");
-    expect(css).toContain(".samura-banknote-seal");
+    expect(memorial).not.toContain("samura-banknote");
+    expect(css).not.toContain(".samura-banknote");
+    expect(css).toContain("--virtues-deep:#041f16");
+    expect(css).toContain(".samura-currency-note-frame");
     expect(landing).toContain('href="/memorial"');
     expect(memorial).not.toMatch(/born|died|19\d\d|20\d\d/);
   });
 
   it("all premium and memorial text carries zero em or en dashes", () => {
-    for (const source of [landing, memorial, chatSource, loginSource, css, worker]) {
+    for (const source of [landing, memorial, currencyNote, chatSource, loginSource, css, worker]) {
       expect(source).not.toContain("\u2014");
       expect(source).not.toContain("\u2013");
     }

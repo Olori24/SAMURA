@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, AudioWaveform } from "lucide-react";
+import { CurrencyNote } from "@/components/currency-note";
 
 export const metadata: Metadata = {
   title: "In memory of Samurat Akande: SAMURA AI",
@@ -9,7 +9,8 @@ export const metadata: Metadata = {
     "SAMURA AI is dedicated to the memory of Samurat Akande, the late mother of Bolaji Waliu Akande. A quiet room inside the work, kept with gratitude.",
 };
 
-// Her photograph, supplied by Bolaji, served from portrait.jpg/route.ts.
+// Her commemorative currency note artwork, supplied by Bolaji and served
+// byte for byte from currency-note.png/route.ts.
 
 const vows = [
   {
@@ -96,48 +97,7 @@ export default function MemorialPage() {
             </p>
           </div>
 
-          <figure className="samura-memorial-portrait samura-memorial-note-figure">
-            <div className="samura-banknote">
-              <span className="samura-banknote-corner samura-banknote-corner-tl" aria-hidden="true" />
-              <span className="samura-banknote-corner samura-banknote-corner-tr" aria-hidden="true" />
-              <span className="samura-banknote-corner samura-banknote-corner-bl" aria-hidden="true" />
-              <span className="samura-banknote-corner samura-banknote-corner-br" aria-hidden="true" />
-              <span className="samura-banknote-thread" aria-hidden="true" />
-              <span className="samura-banknote-watermark" aria-hidden="true">
-                SA
-              </span>
-              <p className="samura-banknote-top" aria-hidden="true">
-                <span>SAMURA</span>
-                <span>Memorial edition</span>
-              </p>
-              <p className="samura-banknote-inscription" aria-hidden="true">
-                In loving memory
-              </p>
-              <div className="samura-banknote-oval">
-                <Image
-                  src="/memorial/portrait.jpg"
-                  alt="Samurat Akande"
-                  width={960}
-                  height={1280}
-                  priority
-                  className="samura-memorial-photo samura-banknote-photo"
-                />
-                <span className="samura-banknote-engraving" aria-hidden="true" />
-                <span className="samura-memorial-arch-shine" aria-hidden="true" />
-              </div>
-              <span className="samura-banknote-seal" aria-hidden="true">
-                SA
-              </span>
-              <p className="samura-banknote-microtext" aria-hidden="true">
-                Samurat Akande · Samura · In loving memory · Samurat Akande ·
-                Samura · In loving memory
-              </p>
-            </div>
-            <figcaption>
-              <strong>Samurat Akande</strong>
-              <span>Beloved mother of Bolaji Waliu Akande</span>
-            </figcaption>
-          </figure>
+          <CurrencyNote priority />
         </section>
 
         <section className="samura-memorial-letter" aria-label="A letter from Bolaji">

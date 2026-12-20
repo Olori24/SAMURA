@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CurrencyNote } from "@/components/currency-note";
 import {
   ArrowRight,
   AudioWaveform,
@@ -124,15 +125,16 @@ export default function Home() {
         <section className="samura-hero" aria-labelledby="samura-hero-title">
           <div className="samura-hero-copy">
             <p className="samura-eyebrow">
-              <Sparkles size={15} aria-hidden="true" /> Independent AI platform
+              <Sparkles size={15} aria-hidden="true" /> Central Bank of Virtues edition
             </p>
             <h1 id="samura-hero-title">
               Intelligence that remembers <em>the work</em>, not just the chat.
             </h1>
             <p className="samura-hero-lede">
               SAMURA brings chat, code, documents, research and permissioned
-              tools into one calm workspace. Built with integrity, measured by
-              proof, and honest about what still needs setup.
+              tools into one calm workspace. Unity and progress in the work.
+              Virtue and strength in the standard. Honest about what still
+              needs setup.
             </p>
             <div className="samura-hero-actions">
               <Link href="/chat" className="samura-primary-cta">
@@ -148,6 +150,20 @@ export default function Home() {
             </p>
           </div>
 
+          <CurrencyNote priority />
+        </section>
+
+        <div className="samura-virtues-ribbon" aria-label="SAMURA virtues">
+          <span>Unity and Progress</span>
+          <i aria-hidden="true" />
+          <span>Virtue</span>
+          <i aria-hidden="true" />
+          <span>Strength</span>
+          <i aria-hidden="true" />
+          <span>Honest work</span>
+        </div>
+
+        <section className="samura-brief-wrap" aria-label="Workspace brief">
           <aside className="samura-brief" aria-label="Illustrative SAMURA workspace brief">
             <div className="samura-brief-head">
               <span>Workspace brief</span>
