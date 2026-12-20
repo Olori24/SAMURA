@@ -26,3 +26,19 @@ describe("buildProviderMessages", () => {
     expect(messages[1].content).toHaveLength(24_000);
   });
 });
+
+describe("SAMURA identity and capability routing", () => {
+  it("never denies memory, GitHub or voice", () => {
+    const content = buildProviderMessages("chat", [])[0].content;
+    expect(content).toContain("Samurat Akande (1969 to 2024)");
+    expect(content).toContain("never claim you cannot remember across sessions");
+    expect(content).toContain("/studio/connect");
+    expect(content).toContain("microphone button for voice dictation");
+    expect(content).toContain("not a generic chatbot");
+  });
+  it("injects saved memories and projects", () => {
+    const content = buildProviderMessages("chat", [], 24_000, { userName: "Bolaji", memories: ["Prefers premium design"], projects: ["NSOS"] })[0].content;
+    expect(content).toContain("Prefers premium design");
+    expect(content).toContain("User projects: NSOS");
+  });
+});
