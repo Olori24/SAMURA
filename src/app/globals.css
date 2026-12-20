@@ -498,3 +498,55 @@ body:has(.samura-memorial) .samura-pwa{display:none}
   .samura-composer{border-radius:24px}
   .samura-composer-input{min-height:44px!important}
 }
+
+/* Samurat Akande memorial note. Premium currency note craft, reverent and
+   commemorative only: guilloche line work, engraved oval portrait zoomed
+   close, gold foil seal, security thread, microtext. Her photograph itself
+   is untouched. No denomination, no dates, no invented biography. */
+.samura-memorial-note-figure{width:min(440px,100%);perspective:1200px}
+.samura-banknote{position:relative;overflow:hidden;aspect-ratio:.68;border-radius:18px;padding:26px 26px 52px;color:#f2e7cd;background:
+  radial-gradient(ellipse at 50% 34%,rgba(240,205,140,.20),transparent 46%),
+  radial-gradient(ellipse at 12% 88%,rgba(46,116,96,.34),transparent 52%),
+  radial-gradient(ellipse at 92% 8%,rgba(38,76,140,.30),transparent 50%),
+  repeating-radial-gradient(circle at 50% 38%,rgba(216,179,106,.055) 0 1px,transparent 1px 7px),
+  repeating-linear-gradient(115deg,rgba(246,241,231,.022) 0 1px,transparent 1px 6px),
+  linear-gradient(160deg,#0b211b 0%,#0a1626 48%,#07130f 100%);
+  border:1px solid rgba(232,201,138,.72);
+  box-shadow:0 54px 120px rgba(0,0,0,.58),0 18px 44px rgba(0,0,0,.42),inset 0 0 0 6px rgba(4,12,10,.72),inset 0 0 0 7px rgba(216,179,106,.42),inset 0 0 0 13px rgba(4,12,10,.55),inset 0 0 0 14px rgba(216,179,106,.20),inset 0 1px 0 rgba(255,244,214,.28);
+  transform:rotate(-1.1deg);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.samura-banknote:hover{transform:rotate(0deg) translateY(-4px)}
+.samura-banknote:before{content:"";position:absolute;inset:18px;border:1px solid rgba(216,179,106,.34);border-radius:10px;pointer-events:none;background:
+  repeating-radial-gradient(circle at 0 0,transparent 0 9px,rgba(216,179,106,.10) 9px 10px,transparent 10px 18px),
+  repeating-radial-gradient(circle at 100% 100%,transparent 0 9px,rgba(216,179,106,.10) 9px 10px,transparent 10px 18px)}
+.samura-banknote:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 30%,rgba(255,242,205,.10) 46%,rgba(147,197,253,.06) 54%,transparent 68%);mix-blend-mode:screen}
+.samura-banknote-corner{position:absolute;width:54px;height:54px;pointer-events:none;opacity:.92;background:
+  radial-gradient(circle at center,transparent 0 7px,rgba(216,179,106,.75) 7px 8px,transparent 8px 13px,rgba(216,179,106,.45) 13px 14px,transparent 14px 20px,rgba(216,179,106,.28) 20px 21px,transparent 21px),
+  conic-gradient(from 0deg,transparent 0 12deg,rgba(216,179,106,.34) 12deg 14deg,transparent 14deg 42deg,rgba(216,179,106,.34) 42deg 44deg,transparent 44deg 72deg,rgba(216,179,106,.34) 72deg 74deg,transparent 74deg 102deg,rgba(216,179,106,.34) 102deg 104deg,transparent 104deg 132deg,rgba(216,179,106,.34) 132deg 134deg,transparent 134deg 162deg,rgba(216,179,106,.34) 162deg 164deg,transparent 164deg 192deg,rgba(216,179,106,.34) 192deg 194deg,transparent 194deg 222deg,rgba(216,179,106,.34) 222deg 224deg,transparent 224deg 252deg,rgba(216,179,106,.34) 252deg 254deg,transparent 254deg 282deg,rgba(216,179,106,.34) 282deg 284deg,transparent 284deg 312deg,rgba(216,179,106,.34) 312deg 314deg,transparent 314deg 342deg,rgba(216,179,106,.34) 342deg 344deg,transparent 344deg 360deg);
+  border-radius:50%}
+.samura-banknote-corner-tl{left:12px;top:12px}
+.samura-banknote-corner-tr{right:12px;top:12px}
+.samura-banknote-corner-bl{left:12px;bottom:12px}
+.samura-banknote-corner-br{right:12px;bottom:12px}
+.samura-banknote-thread{position:absolute;top:0;bottom:0;left:16%;width:9px;pointer-events:none;background:linear-gradient(180deg,rgba(216,179,106,.08),rgba(255,226,160,.52) 22%,rgba(112,221,177,.34) 48%,rgba(255,226,160,.50) 74%,rgba(216,179,106,.08));box-shadow:0 0 18px rgba(216,179,106,.30);opacity:.72}
+.samura-banknote-watermark{position:absolute;right:-18px;top:38%;font-family:"Cormorant Garamond",Georgia,serif;font-size:9.5rem;font-weight:600;line-height:1;letter-spacing:-.08em;color:rgba(246,241,231,.045);pointer-events:none;user-select:none}
+.samura-banknote-top{position:relative;z-index:2;display:flex;justify-content:space-between;gap:16px;margin:2px 8px 0;font-size:11px;font-weight:800;letter-spacing:.34em;text-transform:uppercase;color:#e8cf96}
+.samura-banknote-top span:last-child{letter-spacing:.22em;color:rgba(232,207,150,.78)}
+.samura-banknote-inscription{position:relative;z-index:2;margin:22px 0 0;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:500;font-size:1.55rem;line-height:1;color:#f0dcb0;text-shadow:0 1px 0 rgba(0,0,0,.55),0 0 24px rgba(216,179,106,.24)}
+.samura-banknote-oval{position:relative;z-index:1;width:min(318px,82%);aspect-ratio:.78;margin:20px auto 0;overflow:hidden;border-radius:50%;background:#08111d;border:1px solid rgba(240,214,156,.86);box-shadow:0 0 0 7px rgba(5,16,13,.82),0 0 0 8px rgba(216,179,106,.55),0 0 0 15px rgba(5,16,13,.58),0 0 0 16px rgba(216,179,106,.24),0 30px 70px rgba(0,0,0,.50),inset 0 0 70px rgba(0,0,0,.34)}
+.samura-banknote-photo{transform:scale(1.68);transform-origin:64% 25%;object-position:64% 24%;filter:saturate(1.04) contrast(1.03)}
+.samura-banknote-engraving{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,244,214,.055) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(3,8,12,.38) 100%);mix-blend-mode:overlay}
+.samura-banknote-seal{position:absolute;z-index:3;right:34px;bottom:76px;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;font-family:"Cormorant Garamond",Georgia,serif;font-size:1.45rem;font-weight:700;letter-spacing:.04em;color:#2a1c05;background:radial-gradient(circle at 32% 28%,#fff3cf 0,#ecd3a0 30%,#c9a45c 58%,#8a6a2f 82%,#e5c887 100%);border:1px solid rgba(255,240,205,.82);box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 0 0 5px rgba(90,64,20,.20),inset 0 0 0 6px rgba(255,244,214,.55),inset 0 -12px 22px rgba(90,64,20,.30)}
+.samura-banknote-microtext{position:absolute;z-index:2;left:42px;right:42px;bottom:25px;margin:0;overflow:hidden;white-space:nowrap;text-align:center;font-size:7.5px;font-weight:800;letter-spacing:.30em;text-transform:uppercase;color:rgba(232,207,150,.62)}
+.samura-memorial-note-figure figcaption{margin-top:28px}
+@media (max-width:900px){
+  .samura-memorial-note-figure{width:min(380px,92vw)}
+  .samura-banknote{padding:22px 20px 48px;transform:rotate(-.7deg)}
+  .samura-banknote-top{font-size:9.5px;letter-spacing:.26em}
+  .samura-banknote-top span:last-child{letter-spacing:.16em}
+  .samura-banknote-inscription{font-size:1.38rem;margin-top:18px}
+  .samura-banknote-oval{width:min(292px,84%);margin-top:17px}
+  .samura-banknote-seal{right:26px;bottom:68px;width:62px;height:62px;font-size:1.25rem}
+  .samura-banknote-microtext{left:34px;right:34px;bottom:22px}
+}
+@media (prefers-reduced-motion:reduce){.samura-banknote{transition:none}.samura-banknote:hover{transform:rotate(-1.1deg)}}
+@media (forced-colors:active){.samura-banknote,.samura-banknote-oval,.samura-banknote-seal{border:1px solid CanvasText}.samura-banknote-thread,.samura-banknote-watermark{display:none}}
