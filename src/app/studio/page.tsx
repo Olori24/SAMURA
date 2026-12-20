@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Braces, Cable, Terminal, FileSpreadsheet, FileText, GitPullRequest, ImagePlus, ShieldCheck, Sparkles, FolderKanban } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, Braces, Cable, Terminal, FileSpreadsheet, FileText, GitPullRequest, ImagePlus, ShieldCheck, Sparkles, FolderKanban } from "lucide-react";
 
 const items = [
+  { title: "Agent command center", eyebrow: "OBJECTIVE · PARALLEL TOOLS · VERIFIED", description: "Give SAMURA an objective. It plans, runs read tools in parallel across web, workspace, GitHub and Vercel, verifies against evidence, corrects once, and delivers with checkpoints. Writes stop for approval.", href: "/studio/agent", icon: Bot, action: "Open agent", ready: true },
   { title: "Code", eyebrow: "AVAILABLE NOW", description: "Switch to Code mode to generate, explain, review, and debug code with implementation-focused responses.", href: "/chat", icon: Braces, action: "Open Code workspace", ready: true },
   { title: "GitHub engineering", eyebrow: "AI PATCH · HUMAN APPROVAL", description: "Inspect an authorized repository, generate a bounded AI patch, review and edit each file, then publish a new branch and draft pull request.", href: "/studio/github-engine", icon: GitPullRequest, action: "Open engineering workspace", ready: true },
   { title: "Documents & files", eyebrow: "ACCOUNT STORAGE · EXPORT", description: "Create, edit, save, reopen, and delete account-owned documents. Track word counts and export Markdown or plain text.", href: "/studio/documents", icon: FileText, action: "Open document workspace", ready: true },
