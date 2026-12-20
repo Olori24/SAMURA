@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
 import { createAIClient } from "@/lib/ai/provider";
+import { completeCompletion } from "@/lib/ai/complete-completion";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
 
@@ -62,16 +63,15 @@ export async function POST(request: Request) {
   ].filter(Boolean).join("\n\n");
 
   try {
-    const completion = await ai.client.chat.completions.create({
-      model: ai.model,
+    const completion = await completeCompletion({
+      client: ai.client, model: ai.model,
+      maxTokens: env.SAMURA_MAX_OUTPUT_TOKENS, maxRounds: env.SAMURA_MAX_CONTINUATION_ROUNDS, temperature: 0.3,
       messages: [
         { role: "system", content: "You write accurate, useful documents for SAMURA users. Follow the system-level safety constraints and return the document itself only." },
         { role: "user", content: instruction },
       ],
-      max_tokens: env.SAMURA_MAX_OUTPUT_TOKENS,
-      temperature: 0.3,
     });
-    const content = completion.choices[0]?.message?.content;
+    const content = completion.text;
     if (typeof content !== "string" || !content.trim()) {
       return NextResponse.json({ error: "The AI provider returned an empty draft. Try a more specific prompt." }, { status: 502, headers: { "Cache-Control": "no-store" } });
     }
