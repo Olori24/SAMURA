@@ -12,6 +12,7 @@ import { parseBoundedJson } from "@/lib/parse-bounded-json";
 import { createAIClient } from "@/lib/ai/provider";
 import { linkAbortSignal } from "@/lib/abort-signal";
 import { buildProviderMessages } from "@/lib/ai/provider-messages";
+import { continuationMessages, needsContinuation } from "@/lib/ai/complete-output";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -173,7 +174,7 @@ export async function POST(request: Request) {
       messages: providerMessages,
       stream: true,
       ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
-      max_tokens: env.SAMURA_MAX_OUTPUT_TOKENS,
+      max_tokens: parsed.data.mode === "code" ? env.SAMURA_CODE_MAX_OUTPUT_TOKENS : env.SAMURA_MAX_OUTPUT_TOKENS,
     }, { signal: abortController.signal });
   } catch (error) {
     unlinkRequestAbort();
@@ -203,13 +204,35 @@ export async function POST(request: Request) {
       const emit = (payload: Record<string, unknown>) => controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\n\n"));
       if (!setup.editState) emit({ type: "user_message", id: userMessage.id });
       try {
-        for await (const part of stream) {
-          if (part.usage) { inputTokens = part.usage.prompt_tokens; outputTokens = part.usage.completion_tokens; }
-          const text = part.choices[0]?.delta?.content;
-          if (typeof text === "string" && text.length) {
-            fullText += text;
-            emit({ type: "delta", text });
+        // Complete-output engine: if the provider stops at the output
+        // limit or mid code fence, continue the same answer seamlessly
+        // instead of handing back a truncated dump.
+        let currentStream = stream;
+        let round = 0;
+        for (;;) {
+          let finishReason: string | null = null;
+          for await (const part of currentStream) {
+            if (part.usage) { inputTokens = (inputTokens ?? 0) + part.usage.prompt_tokens; outputTokens = (outputTokens ?? 0) + part.usage.completion_tokens; }
+            const choice = part.choices[0];
+            if (choice?.finish_reason) finishReason = choice.finish_reason;
+            const text = choice?.delta?.content;
+            if (typeof text === "string" && text.length) {
+              fullText += text;
+              emit({ type: "delta", text });
+            }
           }
+          if (abortController.signal.aborted) break;
+          if (round >= env.SAMURA_MAX_CONTINUATION_ROUNDS) break;
+          if (!needsContinuation(finishReason, fullText)) break;
+          round += 1;
+          emit({ type: "continuation", round });
+          currentStream = await ai.client.chat.completions.create({
+            model: ai.model,
+            messages: [...providerMessages, ...continuationMessages(fullText)],
+            stream: true,
+            ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
+            max_tokens: parsed.data.mode === "code" ? env.SAMURA_CODE_MAX_OUTPUT_TOKENS : env.SAMURA_MAX_OUTPUT_TOKENS,
+          }, { signal: abortController.signal });
         }
         if (!fullText.trim()) outcome = "empty";
       } catch {

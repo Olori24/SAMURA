@@ -10,6 +10,7 @@ import { parseBoundedJson } from "@/lib/parse-bounded-json";
 import { createAIClient } from "@/lib/ai/provider";
 import { withUserTransaction } from "@/db/user-transaction";
 import { buildProviderMessages } from "@/lib/ai/provider-messages";
+import { completeCompletion } from "@/lib/ai/complete-completion";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -111,12 +112,12 @@ export async function POST(request: Request, context: {
     const providerMessages = buildProviderMessages(parsed.data.mode, setup.history);
     const completion = await (async () => {
       try {
-        return await ai.client.chat.completions.create({
-          model: ai.model,
-          messages: providerMessages,
-          stream: false,
-          max_tokens: env.SAMURA_MAX_OUTPUT_TOKENS,
-        }, { timeout: maxDuration * 1_000 - 5_000, signal: request.signal });
+        return await completeCompletion({
+          client: ai.client, model: ai.model, messages: providerMessages,
+          maxTokens: parsed.data.mode === "code" ? env.SAMURA_CODE_MAX_OUTPUT_TOKENS : env.SAMURA_MAX_OUTPUT_TOKENS,
+          maxRounds: env.SAMURA_MAX_CONTINUATION_ROUNDS,
+          timeoutMs: maxDuration * 1_000 - 5_000, signal: request.signal,
+        });
       } catch (error) {
         await withUserTransaction(user.id, async (tx) => {
           await tx.insert(usageRecords).values({ userId: user.id, conversationId: id, provider: ai.provider, model: ai.model, status: request.signal.aborted ? "cancelled" : "failed" });
@@ -124,12 +125,12 @@ export async function POST(request: Request, context: {
         throw error;
       }
     })();
-    const answer = completion.choices[0]?.message?.content;
+    const answer = completion.text;
     await withUserTransaction(user.id, async (tx) => {
       await tx.insert(usageRecords).values({
         userId: user.id, conversationId: id, provider: ai.provider, model: ai.model,
-        inputTokens: completion.usage?.prompt_tokens ?? null,
-        outputTokens: completion.usage?.completion_tokens ?? null,
+        inputTokens: null,
+        outputTokens: null,
         status: typeof answer === "string" && answer.trim() ? "complete" : "empty",
       });
     });

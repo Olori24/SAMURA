@@ -4,8 +4,8 @@ import { buildProviderMessages } from "./provider-messages";
 describe("buildProviderMessages", () => {
   it("uses the complete code-mode instructions in both chat and regeneration", () => {
     const messages = buildProviderMessages("code", []);
-    expect(messages[0].content).toContain("complete usable code");
-    expect(messages[0].content).toContain("include relevant tests");
+    expect(messages[0].content).toContain("complete runnable applications");
+    expect(messages[0].content).toContain("relevant tests");
     expect(messages[0].content).toContain("Never claim code was run or tested unless it actually was");
   });
 
