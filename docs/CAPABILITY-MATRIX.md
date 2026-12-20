@@ -27,9 +27,9 @@ Updated 20 December 2026.
 | Lifecycle states and checkpoints | Live | queued, planning, executing, verifying, correcting, blocked, needs approval, delivered, failed |
 | Verification and correction | Live | Completeness, citations, failure disclosure checked; one correction round |
 | Evidence trace | Live | Every tool call, result count and failure shown with the answer |
-| Persistent run history and resume | Live | Append only run envelopes on the existing usage_record table, owner scoped, no migration. History, checkpoints, answer, evidence and approval state survive restart |
+| Persistent run history and resume | Live | Dedicated agent_run table (migration 0009) with agent_run_audit trail, owner scoped row level security, legacy usage_record envelopes still readable. History, checkpoints, answer, evidence and approval state survive restart |
 | Multi-agent workforce with roles | Partial | Supervisor delegates to researcher, browser operator, workspace analyst, developer and operations specialists in parallel, structured handoffs, conflict disclosure, verifier and writer synthesis. Specialists are read only and cannot change configuration, permissions, secrets or spend. Shared workspace files and workforce metrics planned |
-| Durable queues, workers, heartbeat, watchdog | Partial | Agent runs can be queued and persist, every checkpoint is a heartbeat, stale active runs read as blocked and resumable, retry with backoff up to 3 attempts. Background worker that starts queued agent runs without the owner present is planned: it needs a migration for an agent_run table plus a cron discovery row level security policy, approval required. Scheduled tasks already run on daily cron plus catch-up |
+| Durable queues, workers, heartbeat, watchdog | Live | Queued runs start in the background without the owner present: immediate worker start after queueing plus cron discovery every 15 minutes and a daily backstop. Atomic claim prevents double runs, every checkpoint is a heartbeat, stale active runs are recovered by the worker, retry with backoff up to 3 attempts, gated actions stop at needs approval |
 
 ## Virtual computer
 
@@ -69,7 +69,7 @@ Updated 20 December 2026.
 | Secrets never returned to browser | Live; connector tokens encrypted at rest |
 | Sandbox for code execution | Live; no network, time limit, worker isolation |
 | Rate limits and quotas | Live per user on agent and chat routes |
-| Audit log | Partial; durable run envelopes, checkpoints, handoffs and evidence live on existing storage, dedicated audit table planned with the agent_run migration |
+| Audit log | Live for agent runs; agent_run_audit records every state change, worker claim, recovery and owner approval, owner scoped. Broader product audit view planned |
 | RBAC | Partial; account scoped today, team roles planned |
 
 ## Command center
@@ -82,15 +82,13 @@ Updated 20 December 2026.
 
 ## Build order
 
-1. Agent run migration, approval required: dedicated agent_run table,
-   cron discovery row level security policy, background queue worker that
-   starts queued runs without the owner present, dedicated audit table.
-2. Workforce shared workspace files and metrics.
-3. Browser automation sandbox with screenshot evidence, pinned address
+1. Workforce shared workspace files and metrics.
+2. Browser automation sandbox with screenshot evidence, pinned address
    fetch to close the DNS rebinding residual risk.
-4. Email, calendar, database and messaging tools behind schemas and approvals.
-5. Team RBAC, quotas per workspace, public capability status page.
+3. Email, calendar, database and messaging tools behind schemas and approvals.
+4. Team RBAC, quotas per workspace, public capability status page.
 
-Free tools first. No spend, no new production provider, no migration and no
-secret change without explicit approval. Production readiness is proven with
+Free tools first. No spend, no new production provider and no secret change
+without explicit approval. Migration 0009 was approved by Bolaji on
+20 December 2026. Production readiness is proven with
 tests, signed in flows and mobile checks, never claimed from build success.
