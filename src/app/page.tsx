@@ -282,7 +282,7 @@ export default function Home() {
             <span className="samura-candle-glow" />
           </div>
           <p className="samura-eyebrow samura-memorial-eyebrow">In loving memory</p>
-          <h2 id="samura-memorial-band-title">For my mother, whose light is still on in this house.</h2>
+          <h2 id="samura-memorial-band-title">For Samurat Akande, my mother, whose light is still on in this house.</h2>
           <p>
             She is not here to see SAMURA take shape. So a quiet room stays
             inside the work, kept with gratitude, where the builder comes

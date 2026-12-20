@@ -29,6 +29,9 @@ describe("SAMURA premium system", () => {
       expect(chat).toContain(`<span>${label}</span>`);
     }
     expect(css).toContain(".samura-tabbar .samura-tab-active:after");
+    expect(css).toContain(".samura-message-actions button span");
+    expect(chat).toContain('aria-label="Tools"');
+    expect(chat).toContain("samura-message-actions");
     expect(css).toContain("env(safe-area-inset-bottom)");
     expect(css).toContain("min-height:56px");
   });
@@ -48,12 +51,17 @@ describe("SAMURA premium system", () => {
   });
 
   it("service worker never hides a new landing behind the old shell", () => {
-    expect(worker).toContain('const CACHE = "samura-shell-v3"');
+    expect(worker).toContain('const CACHE = "samura-shell-v4"');
     expect(worker).toContain('if (url.pathname !== "/")');
   });
 
   it("memorial is reverent, human and free of invented biography", () => {
     expect(memorial).toContain("For my mother.");
+    expect(memorial).toContain("Samurat");
+    expect(memorial).toContain("Akande");
+    expect(memorial).toContain("/memorial/portrait.jpg");
+    expect(memorial).toContain("Samurat Akande");
+    expect(landing).toContain("Samurat Akande");
     expect(memorial).toContain("Bolaji Waliu Akande");
     expect(memorial).toContain("Rest well, Mum.");
     expect(landing).toContain('href="/memorial"');
