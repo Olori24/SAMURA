@@ -61,7 +61,7 @@ describe("durable run store", () => {
   it("queued runs resume at the same attempt and stored answers are capped", () => {
     const queued = newRunEnvelope({ runId: RUN_ID, goal: "Queued goal here", now: T0 });
     expect(resumeDecision(queued, T0)).toEqual({ ok: true, attempt: 1 });
-    const big = advanceRun(queued, { state: "delivered", detail: "Done", answer: "x".repeat(30_000) }, T0);
-    expect(big.answer).toHaveLength(20_000);
+    const big = advanceRun(queued, { state: "delivered", detail: "Done", answer: "x".repeat(130_000) }, T0);
+    expect(big.answer).toHaveLength(120_000);
   });
 });

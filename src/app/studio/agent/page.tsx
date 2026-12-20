@@ -3,7 +3,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, Bot, Clock3, History, LoaderCircle, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, ChevronDown, Clock3, Download, History, LoaderCircle, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { buildFileBundle, extractCodeFiles } from "@/lib/ai/complete-output";
 
 type Trace = { tool: string; detail: string; ok: boolean };
 type Handoff = { role: string; tool: string; ok: boolean; detail: string };
@@ -13,6 +14,9 @@ type RunSummary = {
   checkpoints: Array<{ state: string; at: string; detail: string }>;
   answer?: string | null; proposedDescription?: string | null; error?: string | null;
   nextRetryAt?: string | null; createdAt: string; resumable: boolean;
+  hasAnswer?: boolean; answerChars?: number;
+  sources?: Array<{ title: string; url: string }>;
+  handoffs?: Handoff[]; browserEvidence?: BrowserEvidence[];
   verification?: { ok: boolean; problems: string[] } | null;
 };
 type Result = {
@@ -27,12 +31,115 @@ const stateTone = (state: string) =>
   : state === "failed" || state === "blocked" ? "border-amber-300/25 bg-amber-300/10 text-amber-200"
   : "border-white/15 bg-white/[0.04] text-slate-300";
 
+
+function downloadText(filename: string, text: string) {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename.split("/").pop() || filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+/** Complete files inside a delivered answer, downloadable on mobile.
+ *  Incomplete fragments are named honestly, never sold as runnable. */
+function FileCards({ content }: { content: string }) {
+  const files = extractCodeFiles(content);
+  const complete = files.filter((file) => file.complete);
+  const incomplete = files.filter((file) => !file.complete);
+  const [saved, setSaved] = useState("");
+  if (!files.length) return null;
+  async function saveBundle() {
+    setSaved("saving");
+    try {
+      const response = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "SAMURA run files " + new Date().toISOString().slice(0, 10), format: "markdown", content: content.slice(0, 100_000) }),
+      });
+      if (!response.ok) throw new Error("save failed");
+      setSaved("saved");
+    } catch { setSaved("failed"); }
+  }
+  return (
+    <div className="mt-4 rounded-2xl border border-teal-300/20 bg-teal-300/[0.04] p-3" aria-label="Files in this result">
+      <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-200">
+        {complete.length} complete {complete.length === 1 ? "file" : "files"}, ready to download
+      </p>
+      {incomplete.length > 0 && (
+        <p className="mt-2 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-3 py-2 text-xs leading-5 text-amber-100">
+          {incomplete.length} incomplete {incomplete.length === 1 ? "fragment was" : "fragments were"} stored with this run and {incomplete.length === 1 ? "is" : "are"} not presented as runnable. Run the goal again for a complete set.
+        </p>)}
+      <ul className="mt-2 grid gap-1.5">
+        {complete.map((file) => (
+          <li key={file.path} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+            <span className="min-w-0 break-all font-mono text-xs text-slate-200">{file.path}</span>
+            <button type="button" onClick={() => downloadText(file.path, file.content)} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-teal-200 hover:bg-white/[0.06]">
+              <Download size={14} /> Download
+            </button>
+          </li>))}
+      </ul>
+      {complete.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" onClick={() => downloadText("samura-run-files.txt", buildFileBundle(complete))} className="min-h-11 rounded-xl bg-teal-200 px-4 text-xs font-bold text-[#07120e] hover:bg-white">
+            Download all files
+          </button>
+          <button type="button" onClick={() => void saveBundle()} disabled={saved === "saving" || saved === "saved"} className="min-h-11 rounded-xl border border-white/15 px-4 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] disabled:opacity-50">
+            {saved === "saved" ? "Saved to Documents" : saved === "saving" ? "Saving" : saved === "failed" ? "Save failed, try again" : "Save to Documents"}
+          </button>
+        </div>)}
+    </div>
+  );
+}
+
+/** Full stored result of one run: checkpoints, verification, answer, files. */
+function RunDetailView({ run }: { run: RunSummary }) {
+  return (
+    <div className="mt-4 border-t border-white/10 pt-4">
+      {run.checkpoints.length > 0 && (
+        <ol className="space-y-2" aria-label="Run checkpoints">
+          {run.checkpoints.map((c, i) => (
+            <li key={i} className="flex gap-3 text-xs leading-5 text-slate-300">
+              <span className={"shrink-0 rounded-full border px-2 py-0.5 font-semibold capitalize " + stateTone(c.state)}>{c.state.replace(/_/g, " ")}</span>
+              <span className="min-w-0 break-words">{c.detail}</span>
+            </li>))}
+        </ol>)}
+      {run.verification && (
+        <p className={"mt-3 text-xs font-semibold " + (run.verification.ok ? "text-teal-200" : "text-amber-200")}>
+          {run.verification.ok ? "Verified against evidence." : "Verification warnings: " + run.verification.problems.join(" ")}
+        </p>)}
+      {run.answer
+        ? <>
+            <article className="prose prose-invert mt-4 max-w-none break-words rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-7">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{run.answer}</ReactMarkdown>
+            </article>
+            <FileCards content={run.answer} />
+          </>
+        : <p className="mt-4 text-sm leading-6 text-slate-400">No delivered answer stored for this run yet.</p>}
+      {run.sources && run.sources.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Sources</p>
+          <ul className="space-y-1.5 text-sm">{run.sources.map((source) => (
+            <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer" className="break-all text-teal-200 underline-offset-2 hover:underline">{source.title || source.url}</a></li>))}
+          </ul>
+        </div>)}
+    </div>
+  );
+}
+
 export default function AgentPage() {
   const [goal, setGoal] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [history, setHistory] = useState<RunSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [openRunId, setOpenRunId] = useState("");
+  const [detail, setDetail] = useState<RunSummary | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
 
   const loadHistory = useCallback(async () => {
     try {
@@ -50,6 +157,25 @@ export default function AgentPage() {
       .catch(() => { /* history is best effort until signed in */ });
     return () => { cancelled = true; };
   }, []);
+
+  const hasActiveRun = history.some((run) => ["queued", "planning", "executing", "verifying", "correcting"].includes(run.state));
+  useEffect(() => {
+    if (!hasActiveRun) return;
+    const timer = setInterval(() => { void loadHistory(); }, 10_000);
+    return () => clearInterval(timer);
+  }, [hasActiveRun, loadHistory]);
+
+  async function openRun(run: RunSummary) {
+    if (openRunId === run.runId) { setOpenRunId(""); setDetail(null); return; }
+    setOpenRunId(run.runId); setDetail(null); setDetailError(""); setDetailLoading(true);
+    try {
+      const response = await fetch("/api/agent/runs/" + encodeURIComponent(run.runId), { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.run) throw new Error(data.error ?? "Could not open this run.");
+      setDetail(data.run as RunSummary);
+    } catch (cause) { setDetailError(cause instanceof Error ? cause.message : "Could not open this run."); }
+    finally { setDetailLoading(false); }
+  }
 
   async function call(payload: unknown) {
     setLoading(true); setError("");
@@ -88,7 +214,7 @@ export default function AgentPage() {
         {result?.run && result.status !== "queued" && <section aria-label="Run checkpoints" className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4"><p className="text-xs font-bold uppercase tracking-widest text-slate-400">Run {result.run.runId.slice(0, 8)} · {result.run.state.replace(/_/g, " ")} · attempt {result.run.attempt} of {result.run.maxAttempts}</p><ol className="mt-3 space-y-2">{result.run.checkpoints.map((c, i) => <li key={i} className="flex gap-3 text-xs leading-5 text-slate-300"><span className={"shrink-0 rounded-full border px-2 py-0.5 font-semibold capitalize " + stateTone(c.state)}>{c.state.replace(/_/g, " ")}</span><span className="min-w-0 break-words">{c.detail}</span></li>)}</ol>{result.verification && <p className={"mt-3 text-xs font-semibold " + (result.verification.ok ? "text-teal-200" : "text-amber-200")}>{result.verification.ok ? "Verified against evidence." : "Verification warnings: " + result.verification.problems.join(" ")}</p>}</section>}
         {result?.handoffs && result.handoffs.length > 0 && <section aria-label="Workforce handoffs" className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4"><p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">Workforce handoffs</p><ul className="space-y-2">{result.handoffs.map((h, i) => <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-5 text-slate-300"><span className="font-semibold capitalize text-teal-200">{h.role.replace(/_/g, " ")}</span><span className={h.ok ? "text-teal-200" : "text-amber-200"}>{h.ok ? "done" : "failed"}</span><span className="min-w-0 break-words">{h.detail}</span></li>)}</ul></section>}
         {result?.browserEvidence && result.browserEvidence.length > 0 && <section aria-label="Browser evidence" className="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4"><p className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">Browser evidence</p><ul className="space-y-3">{result.browserEvidence.map((b, i) => <li key={i} className="text-xs leading-5 text-slate-300"><a href={b.finalUrl} target="_blank" rel="noreferrer" className="break-all font-semibold text-teal-200 underline-offset-2 hover:underline">{b.title || b.finalUrl}</a><span className="mt-1 block break-words text-slate-400">Status {b.status} · {b.bytes} bytes · sha256 {b.contentHash.slice(0, 16)} · fetched {new Date(b.fetchedAt).toLocaleString()}</span></li>)}</ul></section>}
-        {result?.answer && <article className="prose prose-invert mt-5 max-w-none break-words rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm leading-7"><ReactMarkdown remarkPlugins={[remarkGfm]}>{result.answer}</ReactMarkdown></article>}
+        {result?.answer && <><article className="prose prose-invert mt-5 max-w-none break-words rounded-2xl border border-white/10 bg-white/[0.02] p-5 text-sm leading-7"><ReactMarkdown remarkPlugins={[remarkGfm]}>{result.answer}</ReactMarkdown></article><FileCards content={result.answer} /></>}
         {result?.sources && result.sources.length > 0 && <div className="mt-4 rounded-2xl border border-white/10 p-4"><p className="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Sources</p><ul className="space-y-1.5 text-sm">{result.sources.map(s => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer" className="break-all text-teal-200 underline-offset-2 hover:underline">{s.title || s.url}</a></li>)}</ul></div>}
         {result?.status === "needs_approval" && result.proposedAction != null && (
           <div className="mt-5 rounded-2xl border border-amber-300/25 bg-amber-300/[0.05] p-4">
@@ -107,7 +233,16 @@ export default function AgentPage() {
                   <span className={"rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize " + stateTone(run.state)}>{run.state.replace(/_/g, " ")}</span>
                   <span className="text-[11px] text-slate-500">Run {run.runId.slice(0, 8)} · attempt {run.attempt} of {run.maxAttempts} · {new Date(run.createdAt).toLocaleString()}</span>
                 </div>
-                <p className="mt-2 break-words text-sm leading-6 text-slate-200">{run.goal}</p>
+                <button type="button" onClick={() => void openRun(run)} aria-expanded={openRunId === run.runId} className="mt-2 flex min-h-11 w-full items-start justify-between gap-3 rounded-xl text-left">
+                  <span className="min-w-0 break-words text-sm leading-6 text-slate-200">{run.goal}</span>
+                  <ChevronDown size={18} className={"mt-1 shrink-0 text-teal-200 transition-transform " + (openRunId === run.runId ? "rotate-180" : "")} />
+                </button>
+                <button type="button" onClick={() => void openRun(run)} aria-expanded={openRunId === run.runId} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-200 px-4 text-xs font-bold text-[#07120e] hover:bg-white">
+                  {openRunId === run.runId ? "Close result" : run.state === "delivered" || run.hasAnswer ? "Open result and files" : "Open run"}
+                </button>
+                {openRunId === run.runId && detailLoading && <p className="mt-3 flex items-center gap-2 text-sm text-slate-400"><LoaderCircle size={15} className="animate-spin" /> Opening result...</p>}
+                {openRunId === run.runId && detailError && <p role="alert" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-sm text-amber-100">{detailError}</p>}
+                {openRunId === run.runId && detail && detail.runId === run.runId && <RunDetailView run={detail} />}
                 {run.error && <p className="mt-1 break-words text-xs leading-5 text-amber-200">{run.error}</p>}
                 {run.state === "needs_approval" && run.proposedDescription && <p className="mt-1 break-words text-xs leading-5 text-slate-400">Waiting for approval: {run.proposedDescription}</p>}
                 {run.resumable && (

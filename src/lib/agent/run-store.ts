@@ -15,7 +15,7 @@ export const RUN_STORE_PROVIDER = "samura-agent";
 export const RUN_STORE_MODEL = "run-store";
 export const MAX_RUN_ATTEMPTS = 3;
 export const STALE_HEARTBEAT_MS = 10 * 60_000;
-export const MAX_STORED_ANSWER_CHARS = 20_000;
+export const MAX_STORED_ANSWER_CHARS = 120_000;
 
 const checkpointSchema = z.object({
   state: z.enum(AGENT_STATES),

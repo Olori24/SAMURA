@@ -20,7 +20,7 @@ export async function GET() {
   try {
     const runs = await listRuns(user.id, 20);
     const now = new Date();
-    return NextResponse.json({ runs: runs.map((run) => runSummary(run, now)) }, { headers: noStore });
+    return NextResponse.json({ runs: runs.map((run) => { const summary = runSummary(run, now); return { ...summary, answer: null, hasAnswer: Boolean(summary.answer), answerChars: summary.answer?.length ?? 0 }; }) }, { headers: noStore });
   } catch {
     return NextResponse.json({ error: "Run history is temporarily unavailable." }, { status: 503, headers: noStore });
   }
