@@ -10,7 +10,7 @@ import { clerkPublishableKey } from "@/lib/clerk-config";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "SAMURA AI — Intelligence, built with integrity",
+  title: "SAMURA AI: Intelligence, built with integrity",
   description: "An independent AI platform focused on useful intelligence, trustworthy engineering, and research.",
   applicationName: "SAMURA AI",
   manifest: "/manifest.webmanifest",

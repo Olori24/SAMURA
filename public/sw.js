@@ -1,4 +1,4 @@
-const CACHE = "samura-shell-v2";
+const CACHE = "samura-shell-v3";
 const SHELL = new Set([
   "/",
   "/manifest.webmanifest",
@@ -38,8 +38,12 @@ self.addEventListener("fetch", event => {
   if (!SHELL.has(url.pathname) || url.search) return;
 
   event.respondWith((async () => {
-    const cached = await caches.match(request, { ignoreSearch: false });
-    if (cached) return cached;
+    // The landing page is network first so a new premium release is never
+    // hidden behind an old cached shell. Cache is only the offline fallback.
+    if (url.pathname !== "/") {
+      const cached = await caches.match(request, { ignoreSearch: false });
+      if (cached) return cached;
+    }
 
     try {
       const response = await fetch(request);

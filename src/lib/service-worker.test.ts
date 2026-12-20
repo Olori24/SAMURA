@@ -110,7 +110,8 @@ describe("service worker cache boundaries", () => {
     await activation;
 
     expect(caches.delete).toHaveBeenCalledWith("samura-shell-v1");
-    expect(caches.delete).not.toHaveBeenCalledWith("samura-shell-v2");
+    expect(caches.delete).toHaveBeenCalledWith("samura-shell-v2");
+    expect(caches.delete).not.toHaveBeenCalledWith("samura-shell-v3");
     expect(caches.delete).not.toHaveBeenCalledWith("unrelated-cache");
   });
 });
