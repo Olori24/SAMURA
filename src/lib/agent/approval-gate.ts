@@ -52,8 +52,14 @@ export type ApprovalDecision =
 export function approvalDecision(input: {
   goal: string;
   proposedWrite: WriteAction | null;
+  /** Build goals deliver files in the answer; that creation is the
+   * deliverable, not an account write. Other gates still apply. */
+  buildDelivery?: boolean;
 }): ApprovalDecision {
-  const categories = gatedCategoriesForGoal(input.goal);
+  let categories = gatedCategoriesForGoal(input.goal);
+  if (input.buildDelivery && !input.proposedWrite) {
+    categories = categories.filter((c) => c !== "write");
+  }
   if (input.proposedWrite && !categories.includes("write")) categories.unshift("write");
   if (categories.length === 0) return { gated: false };
   return {
