@@ -42,3 +42,10 @@ describe("SAMURA identity and capability routing", () => {
     expect(content).toContain("User projects: NSOS");
   });
 });
+describe("owner profile", () => {
+  it("calls him Bolaji, never Olori", () => {
+    const content = buildProviderMessages("chat", [], 24_000, { ownerProfile: true })[0].content;
+    expect(content).toContain("Call him Bolaji in chat, never Olori");
+    expect(content).toContain("NSOS Technology");
+  });
+});
