@@ -124,7 +124,7 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       id: "agent_workflows",
       name: "Agent workflows",
       status: input.runtimeConfigured ? "available" : "needs_configuration",
-      description: "Multi-step agent in Studio Agent: plans, runs cited web search, reads your workspace, GitHub repositories and Vercel deployments when connected; writes stop for your approval. Scheduled tasks run for real: daily cron plus catch-up on workspace open, results saved as documents.",
+      description: "Workforce agent in Studio Agent: a supervisor delegates to specialist roles in parallel across cited web search, guarded page reads with evidence hashes, your workspace, GitHub and Vercel when connected. Runs are stored with checkpoints and history, can be queued, and resume after a block or failure. Writes stop for your approval. Scheduled tasks run for real: daily cron plus catch-up on workspace open.",
     },
   ];
 }

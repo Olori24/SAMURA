@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Read-only tools the agent may run without approval. */
-export const READ_TOOLS = ["web_search", "list_memories", "list_projects", "list_documents", "github_repositories", "vercel_deployments"] as const;
+export const READ_TOOLS = ["web_search", "web_fetch", "list_memories", "list_projects", "list_documents", "github_repositories", "vercel_deployments"] as const;
 /** Write actions that always need explicit user approval before execution. */
 export const WRITE_ACTIONS = ["save_memory", "create_project", "save_document", "create_task"] as const;
 

@@ -76,7 +76,7 @@ export function verifyAnswer(input: {
   const answer = input.answer.trim();
   if (!answer) problems.push("Answer is empty.");
   if (answer && hasUnclosedCodeFence(answer)) problems.push("Answer contains an unclosed code fence, so code is incomplete.");
-  const usedWeb = input.evidence.some((item) => item.startsWith("WEB SEARCH"));
+  const usedWeb = input.evidence.some((item) => item.startsWith("WEB SEARCH") || item.startsWith("WEB PAGE"));
   if (usedWeb && input.sources.length > 0 && !/\]\(https?:\/\//.test(answer)) {
     problems.push("Web evidence was used but the answer carries no source citation.");
   }
