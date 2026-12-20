@@ -12,7 +12,18 @@ function clientFor(config: ReturnType<typeof getAIProviderConfig>) {
     timeout: 50_000,
     maxRetries: 0,
   });
-  return { client, provider: config.provider, model: config.model };
+  return {
+    client,
+    provider: config.provider,
+    model: config.model,
+    // OpenRouter free models are reasoning models: uncapped reasoning
+    // can consume the entire output budget and return empty content
+    // with finish length. Cap reasoning low and exclude it from the
+    // answer so the budget goes to real content.
+    ...(config.provider === "openrouter"
+      ? { extraBody: { reasoning: { effort: "low", exclude: true } } }
+      : {}),
+  };
 }
 
 export function createAIClient(env: ReturnType<typeof getServerEnv>) {
