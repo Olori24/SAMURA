@@ -5,7 +5,15 @@ export interface ProviderCandidate {
   client: OpenAI;
   provider: string;
   model: string;
+  /** Provider specific request fields, for example OpenRouter reasoning caps. */
+  extraBody?: Record<string, unknown>;
 }
+
+/** At or below this budget the answer is produced in small chunks. */
+export const CHUNK_BUDGET = 2000;
+
+export const CHUNK_INSTRUCTION =
+  "Output in small chunks. Begin immediately with the answer content itself: no planning, no reasoning preamble, no restating the task. Write at most about 900 tokens in this response, then stop, even mid file. You will be asked to continue exactly where you stopped, chunk by chunk, until the answer is complete. Every chunk must contain real answer content.";
 
 export interface ProviderAttempt {
   provider: string;
@@ -22,7 +30,7 @@ export interface ProviderAttempt {
  * answer file by file.
  */
 export function tokenBudgets(maxTokens: number): number[] {
-  const steps = [maxTokens, 4000, 2000].filter((n) => n <= maxTokens && n > 0);
+  const steps = [maxTokens, 4000, 2000, 1200].filter((n) => n <= maxTokens && n > 0);
   return [...new Set(steps)];
 }
 
@@ -63,12 +71,19 @@ export async function completeWithFallback(input: {
         continue;
       }
       try {
+        const chunked = budget <= CHUNK_BUDGET;
         const completion = await completeCompletion({
           client: candidate.client,
           model: candidate.model,
-          messages: input.messages,
+          messages: chunked
+            ? [...input.messages, { role: "user" as const, content: CHUNK_INSTRUCTION }]
+            : input.messages,
           maxTokens: budget,
-          maxRounds: input.maxRounds,
+          // Small chunks need more continuation rounds to reach the
+          // same total length: 1200 tokens across 9 responses still
+          // delivers a complete small app, file by file.
+          maxRounds: chunked ? Math.max(input.maxRounds, 8) : input.maxRounds,
+          extraBody: candidate.extraBody,
           temperature: input.temperature,
           timeoutMs: Math.min(input.timeoutMs, remaining),
         });

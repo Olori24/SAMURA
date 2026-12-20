@@ -46,7 +46,7 @@ export function continuationMessages(partial: string) {
     {
       role: "user" as const,
       content:
-        "Continue exactly where you stopped. Do not repeat anything already written, do not restart the file, and do not add a preamble. Complete every remaining file in full, close every code fence, and finish with the run and test instructions if they are still missing.",
+        "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished.",
     },
   ];
 }

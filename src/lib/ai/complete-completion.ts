@@ -17,10 +17,12 @@ export async function completeCompletion(input: {
   temperature?: number;
   signal?: AbortSignal;
   timeoutMs?: number;
+  extraBody?: Record<string, unknown>;
 }): Promise<{ text: string; finishReason: string | null; rounds: number }> {
   let text = "";
   let finishReason: string | null = null;
   let rounds = 0;
+  let emptyRetries = 0;
   let messages = input.messages;
   for (;;) {
     const completion = await input.client.chat.completions.create(
@@ -29,7 +31,8 @@ export async function completeCompletion(input: {
         messages,
         ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
         max_tokens: input.maxTokens,
-      },
+        ...(input.extraBody ?? {}),
+      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
       {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(input.timeoutMs ? { timeout: input.timeoutMs } : {}),
@@ -39,6 +42,23 @@ export async function completeCompletion(input: {
     text += choice?.message?.content ?? "";
     finishReason = choice?.finish_reason ?? null;
     if (input.signal?.aborted) break;
+    // Empty content with finish length means a reasoning model spent
+    // the whole budget thinking and emitted nothing (OpenRouter free
+    // did exactly this). Continuation cannot resume an empty answer,
+    // so retry with an explicit emit now instruction instead of
+    // returning empty to the caller.
+    if (!text.trim() && finishReason === "length" && emptyRetries < 2) {
+      emptyRetries += 1;
+      messages = [
+        ...input.messages,
+        {
+          role: "user" as const,
+          content:
+            "Your previous response was empty. Output the answer content now, starting immediately with the content itself. No planning and no reasoning preamble. Write a small chunk of real content, at most about 900 tokens, then stop. You will be asked to continue chunk by chunk until complete.",
+        },
+      ];
+      continue;
+    }
     if (rounds >= input.maxRounds) break;
     if (!needsContinuation(finishReason, text)) break;
     rounds += 1;
