@@ -52,7 +52,7 @@ describe("SAMURA premium system", () => {
   });
 
   it("service worker never hides a new landing behind the old shell", () => {
-    expect(worker).toContain('const CACHE = "samura-shell-v5"');
+    expect(worker).toContain('const CACHE = "samura-shell-v6"');
     expect(worker).toContain('if (url.pathname !== "/")');
   });
 
