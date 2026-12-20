@@ -483,3 +483,18 @@ body:has(.samura-memorial) .samura-pwa{display:none}
 }
 @media (prefers-reduced-motion:reduce){.samura-memorial-vow-grid article{transition:none}.samura-memorial-vow-grid article:hover{transform:none}}
 @media (forced-colors:active){.samura-memorial-arch,.samura-memorial-letter,.samura-memorial-vow-grid article{border:1px solid CanvasText}.samura-memorial:before{display:none}}
+
+/* Chat overlap fix: clean composer like Muse, Tools in top bar,
+   message actions never overflow on mobile. */
+.samura-message-head{min-width:0}
+.samura-message-actions{flex-wrap:nowrap}
+.samura-message-actions button{white-space:nowrap}
+.samura-composer textarea:focus-visible{outline:none}
+.samura-thread{overflow-x:clip}
+.samura-message .prose{overflow-wrap:anywhere}
+@media (max-width:767px){
+  .samura-message-actions button{width:36px;height:36px;justify-content:center;padding:0}
+  .samura-message-actions button span{display:none}
+  .samura-composer{border-radius:24px}
+  .samura-composer-input{min-height:44px!important}
+}

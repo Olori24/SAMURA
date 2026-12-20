@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,17 +9,7 @@ export const metadata: Metadata = {
     "SAMURA AI is dedicated to the memory of Samurat Akande, the late mother of Bolaji Waliu Akande. A quiet room inside the work, kept with gratitude.",
 };
 
-// Picture ready: when Bolaji sends her photograph, save it as
-// public/memorial/samurat-akande.jpg (png or webp also work) and it
-// appears inside the arch on the next deploy. No code change needed.
-const portraitCandidates = [
-  "samurat-akande.jpg",
-  "samurat-akande.png",
-  "samurat-akande.webp",
-];
-const portraitFile = portraitCandidates.find((file) =>
-  existsSync(path.join(process.cwd(), "public", "memorial", file)),
-);
+// Her photograph, supplied by Bolaji, served from portrait.jpg/route.ts.
 
 const vows = [
   {
@@ -110,30 +98,14 @@ export default function MemorialPage() {
 
           <figure className="samura-memorial-portrait">
             <div className="samura-memorial-arch">
-              {portraitFile ? (
-                <Image
-                  src={`/memorial/${portraitFile}`}
-                  alt="Samurat Akande"
-                  width={720}
-                  height={960}
-                  priority
-                  className="samura-memorial-photo"
-                />
-              ) : (
-                <div
-                  className="samura-memorial-placeholder"
-                  role="img"
-                  aria-label="A place kept for the photograph of Samurat Akande"
-                >
-                  <span className="samura-memorial-monogram" aria-hidden="true">
-                    SA
-                  </span>
-                  <Candle />
-                  <span className="samura-memorial-placeholder-note">
-                    A place kept for her photograph
-                  </span>
-                </div>
-              )}
+              <Image
+                src="/memorial/portrait.jpg"
+                alt="Samurat Akande"
+                width={960}
+                height={1280}
+                priority
+                className="samura-memorial-photo"
+              />
               <span className="samura-memorial-arch-shine" aria-hidden="true" />
             </div>
             <figcaption>
