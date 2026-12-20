@@ -109,10 +109,22 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       description: "GitHub and Vercel connectors, any public HTTPS MCP server, and built-in text tools in Studio Connect. Google Drive (drive.file) and Slack (search) activate when their OAuth credentials are configured.",
     },
     {
+      id: "complete_output",
+      name: "Complete files, no truncated dumps",
+      status: input.runtimeConfigured && input.chatConfigured ? "available" : "needs_configuration",
+      description: "Long answers auto-continue until finished. Every code file can be downloaded on its own, as a bundle, or saved to Documents as a workspace artifact.",
+    },
+    {
+      id: "terminal",
+      name: "Terminal sandbox and API explorer",
+      status: "available",
+      description: "Run JavaScript in an isolated browser worker with no network and a 5 second limit, and explore SAMURA APIs read only. GitHub, Vercel and MCP writes stay approval gated.",
+    },
+    {
       id: "agent_workflows",
       name: "Agent workflows",
       status: input.runtimeConfigured ? "available" : "needs_configuration",
-      description: "Multi-step agent in Studio Agent: plans, runs cited web search and reads your workspace; writes stop for your approval. Scheduled tasks run for real: daily cron plus catch-up on workspace open, results saved as documents.",
+      description: "Multi-step agent in Studio Agent: plans, runs cited web search, reads your workspace, GitHub repositories and Vercel deployments when connected; writes stop for your approval. Scheduled tasks run for real: daily cron plus catch-up on workspace open, results saved as documents.",
     },
   ];
 }
