@@ -1,7 +1,7 @@
-import { samuratPortraitBase64 } from "../portrait-data";
+import { samuratCurrencyNoteBase64 } from "../currency-note-data";
 
 export function GET() {
-  const bytes = Buffer.from(samuratPortraitBase64, "base64");
+  const bytes = Buffer.from(samuratCurrencyNoteBase64, "base64");
   return new Response(bytes, {
     headers: {
       "Content-Type": "image/jpeg",

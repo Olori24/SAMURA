@@ -1,4 +1,4 @@
-const CACHE = "samura-shell-v4";
+const CACHE = "samura-shell-v5";
 const SHELL = new Set([
   "/",
   "/manifest.webmanifest",

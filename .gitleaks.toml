@@ -1,7 +1,7 @@
 title = "SAMURA gitleaks configuration"
 
 [allowlist]
-description = "Memorial portrait photograph stored as text for the snapshot route. It is an image, not a credential."
+description = "Memorial currency note artwork stored as text for the snapshot route. It is an image, not a credential."
 paths = [
-  '''src/app/memorial/portrait-data\.ts''',
+  '''src/app/memorial/currency-note-data\.ts''',
 ]
