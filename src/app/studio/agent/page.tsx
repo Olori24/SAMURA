@@ -12,7 +12,7 @@ type BrowserEvidence = { finalUrl: string; status: number; title: string; bytes:
 type RunSummary = {
   runId: string; goal: string; state: string; attempt: number; maxAttempts: number;
   checkpoints: Array<{ state: string; at: string; detail: string }>;
-  answer?: string | null; proposedDescription?: string | null; error?: string | null;
+  answer?: string | null; proposedAction?: unknown; proposedDescription?: string | null; error?: string | null;
   nextRetryAt?: string | null; createdAt: string; resumable: boolean;
   hasAnswer?: boolean; answerChars?: number;
   sources?: Array<{ title: string; url: string }>;
@@ -187,8 +187,8 @@ export default function AgentPage() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Agent failed."); }
     finally { setLoading(false); void loadHistory(); }
   }
-  function submit(event: FormEvent) { event.preventDefault(); if (goal.trim().length >= 3 && !loading) { setResult(null); void call({ goal: goal.trim() }); } }
-  function queue() { if (goal.trim().length >= 3 && !loading) { setResult(null); void call({ goal: goal.trim(), queueOnly: true }); } }
+  function submit(event: FormEvent) { event.preventDefault(); if (loading) return; if (goal.trim().length < 3) { setError("Type your goal first, at least a few words, then tap Run agent."); return; } setResult(null); void call({ goal: goal.trim() }); }
+  function queue() { if (loading) return; if (goal.trim().length < 3) { setError("Type your goal first, at least a few words, then tap Queue for later."); return; } setResult(null); void call({ goal: goal.trim(), queueOnly: true }); }
 
   return (
     <main className="samura-studio-shell min-h-dvh bg-[#080b12] px-4 py-8 text-white sm:px-8">
@@ -203,9 +203,9 @@ export default function AgentPage() {
         <form onSubmit={submit} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
           <label htmlFor="agent-goal" className="mb-2 block text-xs font-semibold text-slate-300">Goal</label>
           <textarea id="agent-goal" value={goal} onChange={e => setGoal(e.target.value)} maxLength={2000} rows={3} placeholder="Example: Read https://example.com and summarise what the page proves, with evidence." className="w-full resize-y rounded-xl border border-white/10 bg-[#0b0f18] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-teal-200/40"/>
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={queue} disabled={loading || goal.trim().length < 3} className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/[0.06] disabled:opacity-40"><Clock3 size={15}/> Queue for later</button>
-            <button type="submit" disabled={loading || goal.trim().length < 3} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">{loading ? <LoaderCircle size={15} className="animate-spin"/> : <Play size={15}/>} {loading ? "Agent working..." : "Run agent"}</button>
+          <p className="mt-3 text-xs text-slate-400">{goal.trim().length < 3 ? "Type a goal, then Run agent now or Queue it for the background worker." : "Ready. Run now, or queue it and close the app."}</p><div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={queue} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-white/[0.06] disabled:opacity-40"><Clock3 size={15}/> Queue for later</button>
+            <button type="submit" disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">{loading ? <LoaderCircle size={15} className="animate-spin"/> : <Play size={15}/>} {loading ? "Agent working..." : "Run agent"}</button>
           </div>
         </form>
         {error && <div role="alert" className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">{error}</div>}
@@ -244,7 +244,7 @@ export default function AgentPage() {
                 {openRunId === run.runId && detailError && <p role="alert" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-sm text-amber-100">{detailError}</p>}
                 {openRunId === run.runId && detail && detail.runId === run.runId && <RunDetailView run={detail} />}
                 {run.error && <p className="mt-1 break-words text-xs leading-5 text-amber-200">{run.error}</p>}
-                {run.state === "needs_approval" && run.proposedDescription && <p className="mt-1 break-words text-xs leading-5 text-slate-400">Waiting for approval: {run.proposedDescription}</p>}
+                {run.state === "needs_approval" && run.proposedDescription && <div className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.05] p-3"><p className="break-words text-xs leading-5 text-slate-300">Waiting for approval: {run.proposedDescription}</p>{run.proposedAction != null && <button type="button" disabled={loading} onClick={() => void call({ approvedAction: run.proposedAction, runId: run.runId })} className="mt-3 min-h-11 rounded-xl bg-teal-200 px-4 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">Approve and execute</button>}</div>}
                 {run.resumable && (
                   <button disabled={loading} onClick={() => { setResult(null); void call({ resumeRunId: run.runId }); }} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-teal-200 px-3.5 py-2 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">
                     <RotateCcw size={14}/> {run.state === "queued" ? "Start run" : "Resume run"}

@@ -27,13 +27,13 @@ export default function StudioPage() {
         <p className="mt-4 text-sm leading-7 text-slate-400">Build with code, create visual assets, draft documents, and connect the tools you trust. Each capability is explicit about what is active and what still needs configuration.</p>
       </header>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {items.map(item => { const Icon = item.icon; return <article key={item.title} className="flex min-h-[300px] flex-col rounded-3xl border border-white/10 bg-white/[0.035] p-6 transition hover:border-teal-200/25">
+        {items.map(item => { const Icon = item.icon; return <Link key={item.title} href={item.href} aria-label={item.action} className="flex min-h-[300px] flex-col rounded-3xl border border-white/10 bg-white/[0.035] p-6 transition hover:border-teal-200/40 hover:bg-white/[0.05] active:scale-[0.99]">
           <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-teal-200"><Icon size={21}/></div>
           <p className="text-[10px] font-bold tracking-[0.18em] text-teal-200">{item.eyebrow}</p>
           <h2 className="mt-2 text-xl font-semibold">{item.title}</h2>
           <p className="mt-3 flex-1 text-sm leading-6 text-slate-400">{item.description}</p>
-          <Link href={item.href} className="mt-6 inline-flex items-center justify-between gap-3 rounded-xl border border-white/10 px-4 py-3 text-sm font-medium text-slate-100 transition hover:border-teal-200/30 hover:bg-white/[0.035]">{item.action}<ArrowRight size={16}/></Link>
-        </article>; })}
+          <span className="mt-6 inline-flex items-center justify-between gap-3 rounded-xl border border-teal-200/25 bg-teal-200/[0.06] px-4 py-3 text-sm font-semibold text-teal-100">{item.action}<ArrowRight size={16}/></span>
+        </Link>; })}
       </div>
 
     </div>

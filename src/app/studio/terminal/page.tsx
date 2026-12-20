@@ -126,7 +126,7 @@ export default function TerminalPage() {
           <label htmlFor="terminal-code" className="mb-2 block text-xs font-semibold text-slate-300">JavaScript sandbox</label>
           <textarea id="terminal-code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20000} rows={7} spellCheck={false} className="w-full resize-y rounded-xl border border-white/10 bg-[#05080f] px-4 py-3 font-mono text-[13px] leading-6 text-emerald-100 outline-none focus:border-teal-200/40" />
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="submit" disabled={running || !code.trim()} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">
+            <span className="text-xs text-slate-400">{code.trim() ? "Ready. Runs in your browser sandbox." : "Write some JavaScript first."}</span><button type="submit" disabled={running || !code.trim()} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">
               {running ? <LoaderCircle size={15} className="animate-spin" /> : <Play size={15} />} {running ? "Running" : "Run in sandbox"}
             </button>
             {running && (

@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, BookOpen, ExternalLink, LoaderCircle, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, Download, ExternalLink, LoaderCircle, Search, Sparkles } from "lucide-react";
 
 type Source = { title: string; url: string; content: string };
 type ResearchResult = { answer: string; sources: Source[]; searchSuggestions?: string[] };
@@ -14,14 +14,17 @@ export default function ResearchPage() {
   const [result, setResult] = useState<ResearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = query.trim();
-    if (question.length < 3 || loading) return;
+    if (loading) return;
+    if (question.length < 3) { setError("Type your research question first, at least a few words."); return; }
     setLoading(true);
     setError("");
-    setResult(null);
+    setSubmittedQuery(question);
     try {
       const response = await fetch("/api/research", {
         method: "POST",
@@ -53,8 +56,8 @@ export default function ResearchPage() {
           <label htmlFor="research-query" className="mb-2 block text-xs font-semibold text-slate-300">Research question</label>
           <textarea id="research-query" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={500} rows={3} required minLength={3} placeholder="Example: Compare the leading privacy-first AI note-taking tools for small businesses." className="w-full resize-y rounded-xl border border-white/10 bg-[#0b0f18] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-teal-200/40"/>
           <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-[10px] text-slate-600">{query.trim().length}/500 characters</span>
-            <button type="submit" disabled={loading || query.trim().length < 3} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">{loading ? <LoaderCircle size={15} className="animate-spin"/> : <Search size={15}/>} {loading ? "Researching…" : "Research"}</button>
+            <span className="text-xs text-slate-400">{query.trim().length < 3 ? "Type a question, then tap Research." : query.trim().length + "/500 characters"}</span>
+            <button type="submit" disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">{loading ? <LoaderCircle size={15} className="animate-spin"/> : <Search size={15}/>} {loading ? "Researching…" : "Research"}</button>
           </div>
         </form>
 
@@ -63,8 +66,8 @@ export default function ResearchPage() {
 
         {result && <div className="mt-8">
           <article className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 sm:p-7">
-            <h2 className="mb-5 text-lg font-semibold">Research report</h2>
-            <div className="prose prose-invert prose-sm max-w-none break-words leading-7 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-white/10 prose-pre:bg-black/30 prose-a:text-teal-200 prose-code:text-teal-200"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ img: ({ alt }) => <span className="text-slate-500">[Image omitted{alt ? ": " + alt : ""}]</span> }}>{result.answer}</ReactMarkdown></div>
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold">Research report</h2>{submittedQuery && <p className="mt-1 text-xs text-slate-500">Question: {submittedQuery}</p>}</div><div className="flex gap-2"><button type="button" onClick={() => { void navigator.clipboard.writeText(result.answer).then(() => setNotice("Report copied.")).catch(() => setNotice("Copy failed on this browser. Use Export report.")); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] active:scale-[0.98]"><Copy size={14}/> Copy report</button><button type="button" onClick={() => { const url = URL.createObjectURL(new Blob([result.answer], { type: "text/markdown;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = "samura-research-report.md"; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); setNotice("Report downloaded."); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] active:scale-[0.98]"><Download size={14}/> Export report</button></div></div>{notice && <p role="status" className="mb-4 rounded-xl border border-teal-300/25 bg-teal-300/[0.07] p-3 text-sm text-teal-100">{notice}</p>}
+            <div className="prose prose-invert prose-sm max-w-none break-words leading-7 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:border prose-pre:border-white/10 prose-pre:bg-black/30 prose-a:text-teal-200 prose-code:text-teal-200"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>, img: ({ alt }) => <span className="text-slate-500">[Image omitted{alt ? ": " + alt : ""}]</span> }}>{result.answer}</ReactMarkdown></div>
           </article>
           {result.searchSuggestions?.length ? <section className="mt-5 rounded-xl border border-white/10 bg-white/[0.02] p-4">
             <h2 className="mb-2 text-sm font-semibold text-slate-200">Google Search suggestions</h2>
