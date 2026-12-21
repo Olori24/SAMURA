@@ -134,6 +134,30 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       requirement: "An approved sandbox service that proves isolation, network egress control, secret handling, snapshot restore, destroy verification and cost caps",
     },
     {
+      id: "multi_model_fallback",
+      name: "Multi model routing and fallback",
+      status: input.runtimeConfigured && input.chatConfigured ? "available" : "needs_configuration",
+      description: "Agent synthesis tries the selected model route first, then other configured routes with smaller budgets and chunk continuation. An empty answer is a failed attempt, never an empty delivery.",
+      ...(!input.runtimeConfigured
+        ? { requirement: "Application database and authentication configuration" }
+        : !input.chatConfigured
+          ? { requirement: "A working server-side AI model connection" }
+          : {}),
+    },
+    {
+      id: "workforce_metrics",
+      name: "Workforce metrics and run artifacts",
+      status: input.runtimeConfigured ? "available" : "needs_configuration",
+      description: "Every opened agent run shows specialist metrics from its stored checkpoints and handoffs, plus one shared artifact list of complete files, incomplete fragments, cited sources and browser evidence.",
+      ...(!input.runtimeConfigured ? { requirement: "Application database and authentication configuration" } : {}),
+    },
+    {
+      id: "public_capability_status",
+      name: "Public capability status",
+      status: "available",
+      description: "Anyone can read live, setup required and planned capability state at /capabilities. The page shows state only, never private configuration values.",
+    },
+    {
       id: "agent_workflows",
       name: "Agent workflows",
       status: input.runtimeConfigured ? "available" : "needs_configuration",
