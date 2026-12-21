@@ -18,7 +18,7 @@ export const agentPlanSchema = z.object({
     tool: z.enum(READ_TOOLS),
     query: z.string().trim().max(500).optional(),
     why: z.string().trim().max(300).default(""),
-  }).strict()).max(4).default([]),
+  }).strict()).max(6).default([]),
   proposedWrite: writeActionSchema.nullable().default(null),
 });
 export type AgentPlan = z.infer<typeof agentPlanSchema>;

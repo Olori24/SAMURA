@@ -54,7 +54,7 @@ export const runEnvelopeSchema = z.object({
   kind: z.literal("samura_agent_run"),
   version: z.literal(1),
   runId: z.string().uuid(),
-  goal: z.string().min(3).max(2000),
+  goal: z.string().min(3).max(50000),
   state: z.enum(AGENT_STATES),
   attempt: z.number().int().min(1).max(MAX_RUN_ATTEMPTS),
   checkpoints: z.array(checkpointSchema).max(60),
