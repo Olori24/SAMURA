@@ -106,3 +106,24 @@ describe("verifier manifest completeness", () => {
     expect(result.problems.join(" ")).toContain("routes/shipments.js");
   });
 });
+
+describe("verifier entrypoint and README gap", () => {
+  it("fails three config files with no app code and no README", () => {
+    const answer = [
+      "```json:package.json",
+      '{"name":"app","scripts":{"start":"node server.js"}}',
+      "```",
+      "```text:.env.example",
+      "PORT=3000",
+      "```",
+      "```sql:db/schema.sql",
+      "CREATE TABLE shipments (id INTEGER PRIMARY KEY);",
+      "```",
+      "Install: npm install. Run: npm start. Test: npm test.",
+    ].join("\n");
+    const result = verifyAnswer({ answer, evidence: [], sources: [], failedTools: [], requireFiles: true });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join(" ")).toContain("no application code");
+    expect(result.problems.join(" ")).toContain("no README");
+  });
+});

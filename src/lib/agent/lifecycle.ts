@@ -86,6 +86,18 @@ export function verifyAnswer(input: {
     if (completeFiles.length < 3) {
       problems.push("Build goal delivered " + completeFiles.length + " complete runnable files; at least 3 complete files (manifest or config, application code, README with run instructions) are required, one file per code fence labelled with its exact path.");
     }
+    // Three config files are not an app. A delivered build must carry
+    // real application code and a README, or Bolaji opens files that
+    // cannot run. Trivial one line stubs do not count as code.
+    const appCode = completeFiles.filter((file) =>
+      /\.[cm]?[tj]sx?$|\.(?:py|rb|go|rs|java|kt|php|html)$/i.test(file.path) &&
+      file.content.trim().length >= 30);
+    if (appCode.length === 0) {
+      problems.push("Build goal delivered no application code file with real content; config and schema alone cannot run. Deliver the entry point and application code complete.");
+    }
+    if (!completeFiles.some((file) => /(?:^|\/)README(?:\.[a-z]+)?$/i.test(file.path))) {
+      problems.push("Build goal delivered no README file; a README.md with exact install, run and test instructions is required.");
+    }
     const missing = [...missingPromisedFiles(answer, allFiles), ...missingReferencedFiles(answer, allFiles)]
       .filter((path, index, all) => all.indexOf(path) === index);
     if (missing.length > 0) {

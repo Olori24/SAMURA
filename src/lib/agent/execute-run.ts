@@ -270,7 +270,7 @@ export async function executeAgentRun(input: {
   // rewriting the whole answer usually re-truncates it. Delivering
   // only the missing files and appending them completes the contract.
   const appendFixable = (problems: string[]) =>
-    problems.length > 0 && problems.every((problem) => /not delivered|next chunk|no exact install|complete runnable files/.test(problem));
+    problems.length > 0 && problems.every((problem) => /not delivered|next chunk|no exact install|complete runnable files|no application code|no README/.test(problem));
   for (let round = 0; buildGoal && !verification.ok && appendFixable(verification.problems) && round < 2; round++) {
     await checkpoint("correcting", verification.problems.join(" "));
     try {

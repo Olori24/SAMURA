@@ -52,7 +52,8 @@ export function needsContinuation(
   if (hasContinuationPromise(text)) return true;
   const files = extractCodeFiles(text);
   const declared = files.filter((file) => file.complete && file.declared);
-  return declared.length > 0 && missingPromisedFiles(text, files).length > 0;
+  return declared.length > 0 &&
+    (missingPromisedFiles(text, files).length > 0 || missingReferencedFiles(text, files).length > 0);
 }
 
 /** Messages that resume an answer exactly where it stopped. */

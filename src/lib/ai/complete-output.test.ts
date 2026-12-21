@@ -133,3 +133,15 @@ describe("manifest completeness, run 3168f93b regression", () => {
     expect(messages[1].content).toContain("Do not repeat");
   });
 });
+
+describe("referenced file continuation", () => {
+  it("continues on clean stop when package entry point was not delivered", () => {
+    const partial = [
+      "```json:package.json",
+      '{"name":"app","main":"server.js","scripts":{"start":"node server.js"}}',
+      "```",
+      "Done.",
+    ].join("\n");
+    expect(needsContinuation("stop", partial)).toBe(true);
+  });
+});
