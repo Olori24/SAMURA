@@ -13,7 +13,7 @@ Updated 21 December 2026.
 | Capability | State | Notes |
 | --- | --- | --- |
 | Chat and Code with complete output | Live | Auto-continuation past provider length limits and unclosed fences, downloadable complete files, bundle, save to Documents |
-| Multi-model routing and fallback | Partial | Provider abstraction exists; automatic cross-provider fallback on failure is planned |
+| Multi-model routing and fallback | Live | Agent synthesis tries the selected route first, then other configured routes with smaller budgets and chunk continuation (PR 98 and 99). Empty answers fail the attempt, never deliver empty |
 | Web research with citations | Live when configured | Gemini grounding or Tavily, source-linked answers |
 | Image generation | Live when configured | Administrator provider key required |
 | Voice typing and read aloud | Live | Browser speech APIs; real time duplex voice planned |
@@ -28,7 +28,7 @@ Updated 21 December 2026.
 | Verification and correction | Live | Completeness, citations, failure disclosure checked; one correction round |
 | Evidence trace | Live | Every tool call, result count and failure shown with the answer |
 | Persistent run history and resume | Live | Dedicated agent_run table (migration 0009) with agent_run_audit trail, owner scoped row level security, legacy usage_record envelopes still readable. History, checkpoints, answer, evidence and approval state survive restart |
-| Multi-agent workforce with roles | Partial | Supervisor delegates to researcher, browser operator, workspace analyst, developer and operations specialists in parallel, structured handoffs, conflict disclosure, verifier and writer synthesis. Specialists are read only and cannot change configuration, permissions, secrets or spend. Shared workspace files and workforce metrics planned |
+| Multi-agent workforce with roles | Partial | Supervisor delegates to researcher, browser operator, workspace analyst, developer and operations specialists in parallel, structured handoffs, conflict disclosure, verifier and writer synthesis. Specialists are read only and cannot change configuration, permissions, secrets or spend. Opened runs show workforce metrics and one shared artifact list from stored checkpoints, handoffs, files, sources and evidence |
 | Durable queues, workers, heartbeat, watchdog | Live | Queued runs start in the background without the owner present: immediate worker start after queueing plus twice daily cron discovery on the free Hobby plan (06:00 backstop and 18:00 worker, UTC). Atomic claim prevents double runs, every checkpoint is a heartbeat, stale active runs are recovered by the worker, retry with backoff up to 3 attempts, gated actions stop at needs approval |
 
 ## Virtual computer
@@ -81,16 +81,17 @@ Updated 21 December 2026.
 | Surface | State |
 | --- | --- |
 | Studio: agent, terminal, GitHub, connectors, documents, workspace | Live, mobile first with floating pill navigation |
-| Live workforce monitor | Partial | Studio Agent shows workforce handoffs, browser evidence, checkpoints and stored run history with resume. Real time streaming monitor planned |
+| Live workforce monitor | Partial | Studio Agent shows workforce handoffs, metrics, run artifacts, browser evidence, checkpoints and stored run history with resume. Real time streaming monitor planned |
+| Public capability status | Live | /capabilities reads the same registry as the signed in API and shows state only, never private configuration |
 | Integrations and audit settings | Partial; connectors live, audit view planned |
 
 ## Build order
 
-1. Workforce shared workspace files and metrics.
+1. Signed in build delivery proof: complete openable files from a fresh logistics run.
 2. Browser automation sandbox with screenshot evidence, pinned address
    fetch to close the DNS rebinding residual risk.
 3. Email, calendar, database and messaging tools behind schemas and approvals.
-4. Team RBAC, quotas per workspace, public capability status page.
+4. Team RBAC and quotas per workspace.
 
 Free tools first. No spend, no new production provider and no secret change
 without explicit approval. Migration 0009 was approved by Bolaji on

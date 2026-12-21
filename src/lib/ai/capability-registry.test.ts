@@ -122,4 +122,17 @@ describe("SAMURA capability registry", () => {
     expect(result.find((item) => item.id === "virtual_computer")?.status).toBe("planned");
     expect(result.find((item) => item.id === "virtual_computer")?.description).toContain("not live today");
   });
+  it("reports fallback, workforce metrics and public status truthfully with no secret leak", () => {
+    const result = buildCapabilityRegistry({
+      runtimeConfigured: true,
+      chatConfigured: true,
+      imageConfigured: false,
+      webSearchConfigured: false,
+    });
+    expect(result.find((item) => item.id === "multi_model_fallback")?.status).toBe("available");
+    expect(result.find((item) => item.id === "multi_model_fallback")?.description).toContain("chunk continuation");
+    expect(result.find((item) => item.id === "workforce_metrics")?.status).toBe("available");
+    expect(result.find((item) => item.id === "public_capability_status")?.status).toBe("available");
+    expect(JSON.stringify(result)).not.toMatch(/OPENAI_API_KEY|GEMINI_API_KEY|OPENROUTER_API_KEY|BETTER_AUTH_SECRET|DATABASE_URL/);
+  });
 });

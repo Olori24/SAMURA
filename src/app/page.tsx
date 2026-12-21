@@ -113,7 +113,7 @@ export default function Home() {
         </Link>
         <nav aria-label="Primary">
           <Link href="/studio">Studio</Link>
-          <Link href="/studio/capabilities">Capability status</Link>
+          <Link href="/capabilities">Capability status</Link>
           <Link href="/login">Sign in</Link>
           <Link href="/chat" className="samura-landing-nav-cta">
             Start chat <ArrowRight size={15} aria-hidden="true" />
@@ -204,7 +204,7 @@ export default function Home() {
                 <span className="samura-brief-state">Cited</span>
               </li>
             </ul>
-            <Link href="/studio/capabilities" className="samura-brief-link">
+            <Link href="/capabilities" className="samura-brief-link">
               Check live capability status <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </aside>
@@ -327,7 +327,7 @@ export default function Home() {
         <span>SAMURA AI. Built with purpose, measured by proof.</span>
         <nav aria-label="Footer">
           <Link href="/studio">Studio</Link>
-          <Link href="/studio/capabilities">Capability status</Link>
+          <Link href="/capabilities">Capability status</Link>
           <Link href="/memorial">Memorial</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>

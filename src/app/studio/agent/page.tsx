@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ArrowLeft, Bot, ChevronDown, Clock3, Download, History, LoaderCircle, Play, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { buildRunExport } from "@/lib/agent/sandbox";
+import { runArtifacts, workforceMetrics } from "@/lib/agent/run-insights";
 import { buildFileBundle, extractCodeFiles } from "@/lib/ai/complete-output";
 
 type Trace = { tool: string; detail: string; ok: boolean };
@@ -194,6 +195,43 @@ function SandboxPanel({ run, onDestroyed }: { run: RunSummary; onDestroyed: (run
   );
 }
 
+/** Workforce metrics and shared artifact list from stored run data. */
+function RunInsights({ run }: { run: RunSummary }) {
+  const metrics = workforceMetrics(run);
+  const artifacts = runArtifacts(run);
+  return (
+    <section aria-label="Workforce metrics and run artifacts" className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Workforce metrics</p>
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-4">
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><dt className="text-slate-500">Handoffs</dt><dd className="mt-1 text-base font-bold text-white">{metrics.totalHandoffs}</dd></div>
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><dt className="text-slate-500">Succeeded</dt><dd className="mt-1 text-base font-bold text-teal-200">{metrics.succeeded}{metrics.successRatePercent !== null ? " (" + metrics.successRatePercent + "%)" : ""}</dd></div>
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><dt className="text-slate-500">Failed</dt><dd className="mt-1 text-base font-bold text-amber-200">{metrics.failed}</dd></div>
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><dt className="text-slate-500">Duration</dt><dd className="mt-1 text-base font-bold text-white">{metrics.durationSeconds === null ? "Not recorded" : metrics.durationSeconds + "s"}</dd></div>
+      </dl>
+      <p className="mt-3 text-xs leading-5 text-slate-400">{metrics.checkpointCount} checkpoints, {metrics.evidenceCount} browser evidence {metrics.evidenceCount === 1 ? "record" : "records"}.</p>
+      {metrics.roles.length > 0
+        ? <ul className="mt-3 space-y-1.5">{metrics.roles.map((role) => (
+            <li key={role.role} className="flex flex-wrap gap-x-2 text-xs leading-5 text-slate-300">
+              <span className="font-semibold capitalize text-teal-200">{role.role.replace(/_/g, " ")}</span>
+              <span>{role.succeeded} done, {role.failed} failed</span>
+              <span className="text-slate-500">via {role.tools.map((tool) => tool.replace(/_/g, " ")).join(", ")}</span>
+            </li>))}</ul>
+        : <p className="mt-3 text-xs leading-5 text-slate-500">No specialist handoffs stored for this run.</p>}
+      <p className="mt-5 text-xs font-bold uppercase tracking-widest text-slate-400">Run artifacts</p>
+      {artifacts.length > 0
+        ? <ul className="mt-2 space-y-1.5">{artifacts.map((artifact, index) => (
+            <li key={artifact.kind + artifact.label + index} className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-xs leading-5 text-slate-300">
+              <span className="font-semibold capitalize text-teal-200">{artifact.kind.replace(/_/g, " ")}</span>{" "}
+              {artifact.href
+                ? <a href={artifact.href} target="_blank" rel="noreferrer" className="break-all font-semibold text-slate-100 underline-offset-2 hover:underline">{artifact.label}</a>
+                : <span className="break-all font-mono text-slate-100">{artifact.label}</span>}
+              <span className="block text-slate-500">{artifact.detail}</span>
+            </li>))}</ul>
+        : <p className="mt-2 text-xs leading-5 text-slate-500">No files, sources or browser evidence stored yet.</p>}
+    </section>
+  );
+}
+
 /** Full stored result of one run: checkpoints, verification, answer, files. */
 function RunDetailView({ run, onDestroyed }: { run: RunSummary; onDestroyed: (runId: string) => void }) {
   return (
@@ -225,6 +263,7 @@ function RunDetailView({ run, onDestroyed }: { run: RunSummary; onDestroyed: (ru
             <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer" className="break-all text-teal-200 underline-offset-2 hover:underline">{source.title || source.url}</a></li>))}
           </ul>
         </div>)}
+      <RunInsights run={run} />
       <SandboxPanel run={run} onDestroyed={onDestroyed} />
     </div>
   );
