@@ -15,6 +15,7 @@ import { approvalDecision } from "./approval-gate";
 import { correctionPrompt, isRetryableToolError, RunLifecycle, verifyAnswer, type AgentState } from "./lifecycle";
 import { advanceRun, runSummary, type RunEnvelope } from "./run-store";
 import { persistRun, type RunActor } from "./run-persistence";
+import { createSandboxManifest, withPlannedTools } from "./sandbox";
 import { makeHandoff, workforceBriefing, workforceReport, type Handoff } from "./workforce";
 import { fetchPageEvidence, type BrowserEvidence } from "./web-fetch";
 import { isBuildGoal } from "./build-goal";
@@ -101,7 +102,14 @@ export async function executeAgentRun(input: {
   if (!plan.proposedWrite && /\b(remember|save|note)\b/i.test(goal)) {
     plan.proposedWrite = { type: "save_memory", content: goal.replace(/^.*?\bremember(?: that)?\b/i, "").trim().slice(0, 500) || goal.slice(0, 500) };
   }
-  await checkpoint("planning", plan.steps.length + " read steps planned" + (plan.proposedWrite ? ", one write proposed for approval" : ""));
+  // Copy the plan read tools into the sandbox manifest, so the stored
+  // boundary names exactly what this run may read. Legacy runs without
+  // a manifest gain one here, at their next checkpoint.
+  const plannedSandbox = withPlannedTools(
+    envelope.sandbox ?? createSandboxManifest({ runId: envelope.runId, now: new Date(envelope.createdAt) }),
+    plan.steps.map((step) => step.tool),
+  );
+  await checkpoint("planning", plan.steps.length + " read steps planned" + (plan.proposedWrite ? ", one write proposed for approval" : ""), { sandbox: plannedSandbox });
   // 2) Execute read-only tools in parallel for real, with one retry on
   // transient failures. Results merge in plan order for stable evidence.
   await checkpoint("executing", "Supervisor delegated " + Math.min(plan.steps.length, 4) + " specialist read steps in parallel");

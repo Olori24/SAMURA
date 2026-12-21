@@ -3,12 +3,23 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowLeft, Bot, ChevronDown, Clock3, Download, History, LoaderCircle, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Bot, ChevronDown, Clock3, Download, History, LoaderCircle, Play, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { buildRunExport } from "@/lib/agent/sandbox";
 import { buildFileBundle, extractCodeFiles } from "@/lib/ai/complete-output";
 
 type Trace = { tool: string; detail: string; ok: boolean };
 type Handoff = { role: string; tool: string; ok: boolean; detail: string };
 type BrowserEvidence = { finalUrl: string; status: number; title: string; bytes: number; contentHash: string; fetchedAt: string };
+type SandboxManifest = {
+  sandboxId: string; mode: string;
+  workspace: { scope: string; ownerScoped: boolean; sharedFiles: boolean };
+  network: { policy: string; privateRangesBlocked: boolean };
+  terminal: { policy: string; network: boolean; timeoutSeconds: number };
+  tools: string[]; approvals: string[];
+  limits: { maxAttempts: number; maxStoredAnswerChars: number; maxTraceEntries: number; maxEvidenceEntries: number; workerDeadlineSeconds: number };
+  createdAt: string; expiresAt: string | null; destroyedAt: string | null;
+};
+type SandboxEvent = { at: string | null; kind: string; label: string; detail: string; ok: boolean | null };
 type RunSummary = {
   runId: string; goal: string; state: string; attempt: number; maxAttempts: number;
   checkpoints: Array<{ state: string; at: string; detail: string }>;
@@ -18,6 +29,10 @@ type RunSummary = {
   sources?: Array<{ title: string; url: string }>;
   handoffs?: Handoff[]; browserEvidence?: BrowserEvidence[];
   verification?: { ok: boolean; problems: string[] } | null;
+  trace?: Trace[];
+  sandbox?: SandboxManifest; sandboxRecorded?: boolean;
+  retention?: { expiresAt: string | null; destroyEligible: boolean; label: string };
+  eventLog?: SandboxEvent[];
 };
 type Result = {
   status: string; answer?: string; sources?: Array<{ title: string; url: string }>;
@@ -32,8 +47,8 @@ const stateTone = (state: string) =>
   : "border-white/15 bg-white/[0.04] text-slate-300";
 
 
-function downloadText(filename: string, text: string) {
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+function downloadText(filename: string, text: string, type = "text/plain;charset=utf-8") {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -95,8 +110,92 @@ function FileCards({ content }: { content: string }) {
   );
 }
 
+
+/** Sandbox boundary, event log, export and destroy for one opened run. */
+function SandboxPanel({ run, onDestroyed }: { run: RunSummary; onDestroyed: (runId: string) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [destroying, setDestroying] = useState(false);
+  const [destroyError, setDestroyError] = useState("");
+  const sandbox = run.sandbox;
+  if (!sandbox) return null;
+  const active = ["planning", "executing", "verifying", "correcting"].includes(run.state);
+  function exportRecord() {
+    const files = run.answer
+      ? extractCodeFiles(run.answer).filter((file) => file.complete).map((file) => ({ path: file.path, content: file.content }))
+      : [];
+    const record = buildRunExport(run as unknown as Record<string, unknown>, files);
+    downloadText("samura-run-" + run.runId.slice(0, 8) + ".json", JSON.stringify(record, null, 2), "application/json;charset=utf-8");
+  }
+  async function destroy() {
+    setDestroying(true); setDestroyError("");
+    try {
+      const response = await fetch("/api/agent/runs/" + encodeURIComponent(run.runId), {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "DESTROY" }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.destroyed) throw new Error(data.error ?? "Destroy failed. Nothing was deleted.");
+      onDestroyed(run.runId);
+    } catch (cause) {
+      setDestroyError(cause instanceof Error ? cause.message : "Destroy failed. Nothing was deleted.");
+      setDestroying(false);
+    }
+  }
+  return (
+    <section aria-label="Sandbox" className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400"><ShieldCheck size={14}/> Sandbox</p>
+      <dl className="mt-3 grid gap-2 text-xs leading-5 text-slate-300 sm:grid-cols-2">
+        <div><dt className="font-semibold text-slate-400">Workspace</dt><dd>Logical workspace for this run only, owner scoped, no shared files. Sandbox {sandbox.sandboxId.slice(0, 18)}.</dd></div>
+        <div><dt className="font-semibold text-slate-400">Network</dt><dd>Guarded public HTTPS read only. Private and reserved ranges blocked.</dd></div>
+        <div><dt className="font-semibold text-slate-400">Terminal</dt><dd>Browser JavaScript worker only, no network, {sandbox.terminal.timeoutSeconds} second limit.</dd></div>
+        <div><dt className="font-semibold text-slate-400">Read tools</dt><dd>{sandbox.tools.length} allowed{sandbox.tools.length ? ": " + sandbox.tools.map((tool) => tool.replace(/_/g, " ")).join(", ") : ". This run planned no read tools."}</dd></div>
+        <div><dt className="font-semibold text-slate-400">Approval gates</dt><dd>{sandbox.approvals.map((item) => item.replace(/_/g, " ")).join(", ")} stop for your approval.</dd></div>
+        <div><dt className="font-semibold text-slate-400">Limits and retention</dt><dd>Up to {sandbox.limits.maxAttempts} attempts, {sandbox.limits.workerDeadlineSeconds} second worker deadline. {run.retention?.label ?? "Retention starts when this run finishes."}</dd></div>
+      </dl>
+      {!run.sandboxRecorded && <p className="mt-3 text-xs leading-5 text-amber-200">This run predates the stored sandbox manifest. The boundary above is the current policy derived for display, not a manifest saved with the run.</p>}
+      <p className="mt-3 text-xs leading-5 text-slate-400">Honest limit: this is a logical sandbox today, not a separate virtual computer. A real virtual computer needs an approved provider that proves isolation, egress control, secret handling, snapshot restore, destroy verification and cost caps.</p>
+      {run.eventLog && run.eventLog.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-400">Event log</p>
+          <ol className="mt-2 space-y-1.5" aria-label="Run event log">
+            {run.eventLog.map((event, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs leading-5 text-slate-300">
+                <span className="shrink-0 text-slate-500">{event.at ? new Date(event.at).toLocaleString() : "Time not recorded"}</span>
+                <span className="shrink-0 font-semibold capitalize text-teal-200">{event.label}</span>
+                {event.ok !== null && <span className={event.ok ? "text-teal-200" : "text-amber-200"}>{event.ok ? "ok" : "failed"}</span>}
+                <span className="min-w-0 break-words">{event.detail}</span>
+              </li>))}
+          </ol>
+        </div>)}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={exportRecord} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-4 text-xs font-semibold text-slate-200 hover:bg-white/[0.05]">
+          <Download size={14}/> Download run record
+        </button>
+        {!confirming && (
+          <button type="button" onClick={() => { setConfirming(true); setDestroyError(""); }} disabled={active} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-red-300/30 bg-red-300/[0.06] px-4 text-xs font-bold text-red-200 hover:bg-red-300/[0.12] disabled:opacity-40">
+            <Trash2 size={14}/> Destroy sandbox
+          </button>)}
+      </div>
+      {active && <p className="mt-2 text-xs leading-5 text-slate-400">Destroy unlocks when this run finishes, or if its heartbeat goes stale.</p>}
+      {confirming && (
+        <div role="alert" className="mt-3 rounded-xl border border-red-300/25 bg-red-300/[0.05] p-3">
+          <p className="text-sm font-semibold text-red-100">Destroy this run sandbox permanently?</p>
+          <p className="mt-1.5 text-xs leading-5 text-slate-300">This deletes the goal, checkpoints, tool trace, handoffs, browser evidence, verification, answer and files stored for this run. Download the run record first if you want to keep them. An audit tombstone stays with the run id, the destroy event, the actor and the time. It holds no goal or answer content. This cannot be undone.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void destroy()} disabled={destroying} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-300 px-4 text-xs font-bold text-[#1a0505] hover:bg-white disabled:opacity-40">
+              {destroying ? <LoaderCircle size={14} className="animate-spin"/> : <Trash2 size={14}/>} {destroying ? "Destroying" : "Confirm destroy"}
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={destroying} className="min-h-11 rounded-xl border border-white/15 px-4 text-xs font-semibold text-slate-200 hover:bg-white/[0.05] disabled:opacity-40">Keep this run</button>
+          </div>
+        </div>)}
+      {destroyError && <p role="alert" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-sm text-amber-100">{destroyError}</p>}
+    </section>
+  );
+}
+
 /** Full stored result of one run: checkpoints, verification, answer, files. */
-function RunDetailView({ run }: { run: RunSummary }) {
+function RunDetailView({ run, onDestroyed }: { run: RunSummary; onDestroyed: (runId: string) => void }) {
   return (
     <div className="mt-4 border-t border-white/10 pt-4">
       {run.checkpoints.length > 0 && (
@@ -126,6 +225,7 @@ function RunDetailView({ run }: { run: RunSummary }) {
             <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer" className="break-all text-teal-200 underline-offset-2 hover:underline">{source.title || source.url}</a></li>))}
           </ul>
         </div>)}
+      <SandboxPanel run={run} onDestroyed={onDestroyed} />
     </div>
   );
 }
@@ -140,6 +240,7 @@ export default function AgentPage() {
   const [detail, setDetail] = useState<RunSummary | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
+  const [destroyNotice, setDestroyNotice] = useState("");
 
   const loadHistory = useCallback(async () => {
     try {
@@ -175,6 +276,13 @@ export default function AgentPage() {
       setDetail(data.run as RunSummary);
     } catch (cause) { setDetailError(cause instanceof Error ? cause.message : "Could not open this run."); }
     finally { setDetailLoading(false); }
+  }
+
+  function handleDestroyed(runId: string) {
+    setHistory((current) => current.filter((run) => run.runId !== runId));
+    setOpenRunId(""); setDetail(null);
+    setDestroyNotice("Sandbox destroyed. The run record is deleted from your history. The audit tombstone stays with no goal or answer content.");
+    void loadHistory();
   }
 
   async function call(payload: unknown) {
@@ -223,6 +331,7 @@ export default function AgentPage() {
             <button disabled={loading} onClick={() => void call({ approvedAction: result.proposedAction, runId: result.run?.runId })} className="mt-3 rounded-xl bg-teal-200 px-4 py-2.5 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">Approve and execute</button>
           </div>)}
         {result?.executed && <p className="mt-5 rounded-xl border border-teal-300/25 bg-teal-300/[0.06] px-4 py-3 text-sm text-teal-100">Executed: {result.executed}</p>}
+        {destroyNotice && <p role="status" className="mt-6 rounded-xl border border-teal-300/25 bg-teal-300/[0.06] px-4 py-3 text-sm text-teal-100">{destroyNotice}</p>}
         <section aria-label="Run history" className="mt-10">
           <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400"><History size={14}/> Run history</p>
           {history.length === 0
@@ -232,6 +341,7 @@ export default function AgentPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={"rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize " + stateTone(run.state)}>{run.state.replace(/_/g, " ")}</span>
                   <span className="text-[11px] text-slate-500">Run {run.runId.slice(0, 8)} · attempt {run.attempt} of {run.maxAttempts} · {new Date(run.createdAt).toLocaleString()}</span>
+                  {run.retention?.destroyEligible && <span className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">Past 30 day retention, destroy eligible</span>}
                 </div>
                 <button type="button" onClick={() => void openRun(run)} aria-expanded={openRunId === run.runId} className="mt-2 flex min-h-11 w-full items-start justify-between gap-3 rounded-xl text-left">
                   <span className="min-w-0 break-words text-sm leading-6 text-slate-200">{run.goal}</span>
@@ -242,7 +352,7 @@ export default function AgentPage() {
                 </button>
                 {openRunId === run.runId && detailLoading && <p className="mt-3 flex items-center gap-2 text-sm text-slate-400"><LoaderCircle size={15} className="animate-spin" /> Opening result...</p>}
                 {openRunId === run.runId && detailError && <p role="alert" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-sm text-amber-100">{detailError}</p>}
-                {openRunId === run.runId && detail && detail.runId === run.runId && <RunDetailView run={detail} />}
+                {openRunId === run.runId && detail && detail.runId === run.runId && <RunDetailView run={detail} onDestroyed={handleDestroyed} />}
                 {run.error && <p className="mt-1 break-words text-xs leading-5 text-amber-200">{run.error}</p>}
                 {run.state === "needs_approval" && run.proposedDescription && <div className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/[0.05] p-3"><p className="break-words text-xs leading-5 text-slate-300">Waiting for approval: {run.proposedDescription}</p>{run.proposedAction != null && <button type="button" disabled={loading} onClick={() => void call({ approvedAction: run.proposedAction, runId: run.runId })} className="mt-3 min-h-11 rounded-xl bg-teal-200 px-4 text-xs font-bold text-[#07120e] hover:bg-white disabled:opacity-40">Approve and execute</button>}</div>}
                 {run.resumable && (

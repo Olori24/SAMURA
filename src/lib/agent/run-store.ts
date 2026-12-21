@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { AGENT_STATES, type AgentState } from "./lifecycle";
+import {
+  buildEventLog, createSandboxManifest, retentionDecision, sandboxExpiryForState,
+  sandboxManifestSchema, type SandboxManifest,
+} from "./sandbox";
 
 /**
  * Durable agent run envelope.
@@ -67,12 +71,15 @@ export const runEnvelopeSchema = z.object({
   nextRetryAt: z.string().max(40).nullable().default(null),
   createdAt: z.string().max(40),
   updatedAt: z.string().max(40),
+  // Optional so runs stored before the NOCA sandbox manifest still parse.
+  sandbox: sandboxManifestSchema.optional(),
 }).strict();
 
 export type RunEnvelope = z.infer<typeof runEnvelopeSchema>;
 
 export function newRunEnvelope(input: { runId: string; goal: string; now?: Date }): RunEnvelope {
-  const now = (input.now ?? new Date()).toISOString();
+  const nowDate = input.now ?? new Date();
+  const now = nowDate.toISOString();
   return runEnvelopeSchema.parse({
     kind: "samura_agent_run",
     version: 1,
@@ -84,6 +91,19 @@ export function newRunEnvelope(input: { runId: string; goal: string; now?: Date 
     heartbeatAt: now,
     createdAt: now,
     updatedAt: now,
+    sandbox: createSandboxManifest({
+      runId: input.runId,
+      now: nowDate,
+      policy: {
+        limits: {
+          maxAttempts: MAX_RUN_ATTEMPTS,
+          maxStoredAnswerChars: MAX_STORED_ANSWER_CHARS,
+          maxTraceEntries: 20,
+          maxEvidenceEntries: 8,
+          workerDeadlineSeconds: 300,
+        },
+      },
+    }),
   });
 }
 
@@ -171,6 +191,11 @@ export function advanceRun(
         ? new Date(now.getTime() + retryDelayMs(envelope.attempt)).toISOString()
         : null,
   };
+  if (next.sandbox && !patch.sandbox) {
+    // Retention expiry follows the new state: terminal runs expire in
+    // 30 days, waiting for approval never expires, resumed runs clear it.
+    next.sandbox = { ...next.sandbox, expiresAt: sandboxExpiryForState(patch.state, now) };
+  }
   if (next.answer && next.answer.length > MAX_STORED_ANSWER_CHARS) {
     next.answer = next.answer.slice(0, MAX_STORED_ANSWER_CHARS);
   }
@@ -180,6 +205,13 @@ export function advanceRun(
 /** Owner history view. Proposed action returns to its owner so approval works after queue or restart. */
 export function runSummary(envelope: RunEnvelope, now = new Date()) {
   const state = watchdogState(envelope, now);
+  // Runs stored before the manifest existed get the current boundary
+  // derived for display, labelled unrecorded so nobody mistakes it for
+  // a manifest that was stored with the run.
+  const sandbox: SandboxManifest = envelope.sandbox ?? {
+    ...createSandboxManifest({ runId: envelope.runId, now: new Date(envelope.createdAt) }),
+    expiresAt: sandboxExpiryForState(state, new Date(envelope.updatedAt)),
+  };
   return {
     runId: envelope.runId,
     goal: envelope.goal,
@@ -202,5 +234,14 @@ export function runSummary(envelope: RunEnvelope, now = new Date()) {
     createdAt: envelope.createdAt,
     updatedAt: envelope.updatedAt,
     resumable: resumeDecision(envelope, now).ok,
+    sandbox,
+    sandboxRecorded: Boolean(envelope.sandbox),
+    retention: retentionDecision({
+      state,
+      expiresAt: sandbox.expiresAt,
+      updatedAt: envelope.updatedAt,
+      now,
+    }),
+    eventLog: buildEventLog(envelope),
   };
 }
