@@ -15,7 +15,7 @@ export type ProviderContext = { userName?: string; memories?: string[]; projects
 export function buildProviderMessages(
   mode: ProviderMode,
   history: readonly ProviderHistoryMessage[],
-  maxCharacters = 24_000,
+  maxCharacters = 96_000,
   context?: ProviderContext,
 ): ProviderMessage[] {
   let remainingChars = Math.max(0, maxCharacters);

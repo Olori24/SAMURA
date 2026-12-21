@@ -15,7 +15,7 @@ export const maxDuration = 300;
 const noStore = { "Cache-Control": "no-store" };
 
 const requestSchema = z.union([
-  z.object({ goal: z.string().trim().min(3).max(2000), queueOnly: z.boolean().optional() }).strict(),
+  z.object({ goal: z.string().trim().min(3).max(50000), queueOnly: z.boolean().optional() }).strict(),
   z.object({ resumeRunId: z.string().uuid() }).strict(),
   z.object({ approvedAction: writeActionSchema, runId: z.string().uuid().optional() }).strict(),
 ]);

@@ -19,7 +19,7 @@ export const maxDuration = 60;
 
 const requestSchema = z.object({
   conversationId: z.string().uuid(),
-  message: z.string().trim().min(1).max(12000),
+  message: z.string().trim().min(1).max(48000),
   requestId: z.string().uuid(),
   editMessageId: z.string().uuid().optional(),
   mode: z.enum(["chat", "code"]).default("chat"),
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
       .where(eq(projects.userId, user.id)).orderBy(desc(projects.updatedAt)).limit(20);
     return { memories: savedMemories.map((item) => item.content), projects: savedProjects.map((item) => item.name) };
   }).catch(() => ({ memories: [] as string[], projects: [] as string[] }));
-  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 24_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext });
+  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 96_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext });
 
   const abortController = new AbortController();
   const unlinkRequestAbort = linkAbortSignal(request.signal, abortController);

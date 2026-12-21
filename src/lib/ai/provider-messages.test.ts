@@ -21,9 +21,9 @@ describe("buildProviderMessages", () => {
     ]);
   });
 
-  it("caps provider history at 24,000 characters by default", () => {
-    const messages = buildProviderMessages("chat", [{ role: "user", content: "x".repeat(30_000) }]);
-    expect(messages[1].content).toHaveLength(24_000);
+  it("caps provider history at 96,000 characters by default", () => {
+    const messages = buildProviderMessages("chat", [{ role: "user", content: "x".repeat(100_000) }]);
+    expect(messages[1].content).toHaveLength(96_000);
   });
 });
 
