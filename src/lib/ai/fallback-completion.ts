@@ -59,6 +59,7 @@ export async function completeWithFallback(input: {
   temperature?: number;
   timeoutMs: number;
   deadlineMs?: number;
+  missingFiles?: (text: string) => string[];
 }): Promise<{ text: string; provider: string; model: string; attempts: ProviderAttempt[] }> {
   const attempts: ProviderAttempt[] = [];
   const startedAt = Date.now();
@@ -86,6 +87,7 @@ export async function completeWithFallback(input: {
           extraBody: candidate.extraBody,
           temperature: input.temperature,
           timeoutMs: Math.min(input.timeoutMs, remaining),
+          missingFiles: input.missingFiles,
         });
         const text = completion.text.trim();
         if (text) {

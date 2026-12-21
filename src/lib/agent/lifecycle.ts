@@ -1,4 +1,4 @@
-import { extractCodeFiles, hasUnclosedCodeFence } from "@/lib/ai/complete-output";
+import { extractCodeFiles, hasContinuationPromise, hasUnclosedCodeFence, missingPromisedFiles, missingReferencedFiles } from "@/lib/ai/complete-output";
 
 /**
  * SAMURA agent lifecycle: objective, planning, decomposition, parallel
@@ -78,12 +78,47 @@ export function verifyAnswer(input: {
   const answer = input.answer.trim();
   if (!answer) problems.push("Answer is empty.");
   if (input.requireFiles) {
-    const completeFiles = extractCodeFiles(answer).filter((file) => file.complete);
+    const allFiles = extractCodeFiles(answer);
+    // Only labelled fences count. A manifest tree or an unlabelled
+    // snippet is not a delivered file: run 3168f93b promised 13
+    // files, delivered 3, and passed on a count of 3 plus its tree.
+    const completeFiles = allFiles.filter((file) => file.complete && file.declared);
     if (completeFiles.length < 3) {
       problems.push("Build goal delivered " + completeFiles.length + " complete runnable files; at least 3 complete files (manifest or config, application code, README with run instructions) are required, one file per code fence labelled with its exact path.");
     }
-    if (!/\b(install|run|start|test)\b/i.test(answer)) {
-      problems.push("Build answer carries no install, run or test instructions.");
+    const missing = [...missingPromisedFiles(answer, allFiles), ...missingReferencedFiles(answer, allFiles)]
+      .filter((path, index, all) => all.indexOf(path) === index);
+    if (missing.length > 0) {
+      const shown = missing.slice(0, 8).join(", ");
+      const rest = missing.length > 8 ? " and " + (missing.length - 8) + " more" : "";
+      problems.push(("Build manifest or delivered code references " + missing.length + " file(s) that were not delivered: " + shown + rest + ". Deliver every promised and referenced file complete, or shrink the manifest to only the files delivered.").slice(0, 480));
+    }
+    if (hasContinuationPromise(answer)) {
+      problems.push("Build answer stops by promising a next chunk instead of delivering every file now.");
+    }
+    const seen = new Set<string>();
+    const duplicates = completeFiles.map((file) => file.path).filter((path) => seen.size === seen.add(path).size);
+    if (duplicates.length > 0) {
+      problems.push("Build answer delivers the same file more than once: " + [...new Set(duplicates)].slice(0, 6).join(", ") + ".");
+    }
+    const placeholder = completeFiles.find((file) => /\b(TODO|FIXME|placeholder|not implemented|rest of (?:the )?code|your code here)\b/i.test(file.content));
+    if (placeholder) {
+      problems.push("Delivered file " + placeholder.path + " contains a placeholder or unfinished marker, so it is not complete runnable code.");
+    }
+    for (const file of completeFiles) {
+      if (/(?:^|\/)package\.json$/.test(file.path)) {
+        try { JSON.parse(file.content); } catch {
+          problems.push("Delivered package.json is not valid JSON, so the app cannot install or run.");
+        }
+      }
+    }
+    // Instructions must be real commands in prose or the README, not
+    // the words install, run or test appearing inside code or scripts.
+    const prose = answer.replace(/```[\s\S]*?(?:```|$)/g, " ");
+    const readme = completeFiles.find((file) => /(?:^|\/)README(?:\.[a-z]+)?$/i.test(file.path));
+    const instructionText = prose + "\n" + (readme?.content ?? "");
+    if (!/\b(npm|pnpm|yarn|bun|pip|python3?|node|docker|cargo|go run)\b[^\n]{0,80}\b(install|run|start|test|dev|serve)\b|\b(install|run|start|test)\b[^\n]{0,80}\b(npm|pnpm|yarn|bun|pip|python3?|node|docker|cargo)\b/i.test(instructionText)) {
+      problems.push("Build answer carries no exact install, run or test instructions in prose or a README.");
     }
   }
   if (answer && hasUnclosedCodeFence(answer)) problems.push("Answer contains an unclosed code fence, so code is incomplete.");
@@ -107,7 +142,7 @@ export function correctionPrompt(goal: string, answer: string, problems: string[
     "Your previous answer failed verification:",
     ...problems.map((problem) => "- " + problem),
     "",
-    "Rewrite the complete answer fixing every problem. Keep inline citations like [1](<url>) from the evidence. Disclose any failed tool plainly. Close every code fence. Do not fabricate. If this is a build goal, deliver the complete runnable application now: file manifest first, then every file in full, one file per code fence labelled with its exact path like ```tsx:src/app/page.tsx, including package and config files, schema, error handling and tests, ending with exact install, run and test instructions. A plan, outline or truncated dump fails.",
+    "Rewrite the complete answer fixing every problem. Keep inline citations like [1](<url>) from the evidence. Disclose any failed tool plainly. Close every code fence. Do not fabricate. If this is a build goal, deliver the complete runnable application now: file manifest first, then every file in full, one file per code fence labelled with its exact path like ```tsx:src/app/page.tsx, including package and config files, schema, error handling and tests, ending with exact install, run and test instructions. The manifest is a contract: promise only files you deliver in full in this answer, shrink the scope to a smaller complete app rather than promising files you do not deliver, and never end by promising a next chunk. A plan, outline or truncated dump fails.",
     "",
     "Previous answer:",
     answer.slice(0, 12000),

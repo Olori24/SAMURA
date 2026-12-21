@@ -34,3 +34,75 @@ describe("build goals", () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe("verifier manifest completeness", () => {
+  it("fails the 13 promised, 3 delivered logistics run instead of delivering it", () => {
+    const answer = [
+      "```",
+      "logistics-app/",
+      "├── package.json",
+      "├── README.md",
+      "├── server.js",
+      "└── routes/",
+      "    └── shipments.js",
+      "```",
+      "```json:package.json",
+      '{"name":"logistics-app","main":"server.js","scripts":{"start":"node server.js"}}',
+      "```",
+      "```text:.env.example",
+      "PORT=3000",
+      "```",
+      "```sql:db/schema.sql",
+      "CREATE TABLE shipments (id INTEGER PRIMARY KEY);",
+      "```",
+      "Continue with the next chunk: `server.js`.",
+    ].join("\n");
+    const result = verifyAnswer({ answer, evidence: [], sources: [], failedTools: [], requireFiles: true });
+    expect(result.ok).toBe(false);
+    const problems = result.problems.join(" ");
+    expect(problems).toContain("not delivered");
+    expect(problems).toContain("README.md");
+    expect(problems).toContain("server.js");
+    expect(problems).toContain("next chunk");
+    expect(problems).toContain("no exact install");
+  });
+
+  it("fails placeholders, duplicates and invalid package.json", () => {
+    const answer = [
+      "```json:package.json",
+      "{not json",
+      "```",
+      "```js:server.js",
+      "// TODO: implement the server",
+      "```",
+      "```js:server.js",
+      "console.log('again');",
+      "```",
+      "Install: npm install. Run: npm start. Test: npm test.",
+    ].join("\n");
+    const result = verifyAnswer({ answer, evidence: [], sources: [], failedTools: [], requireFiles: true });
+    expect(result.ok).toBe(false);
+    const problems = result.problems.join(" ");
+    expect(problems).toContain("placeholder");
+    expect(problems).toContain("more than once");
+    expect(problems).toContain("not valid JSON");
+  });
+
+  it("fails a relative import whose file was never delivered", () => {
+    const answer = [
+      "```json:package.json",
+      '{"name":"app","main":"server.js","scripts":{"start":"node server.js"}}',
+      "```",
+      "```js:server.js",
+      "import { shipments } from './routes/shipments.js';",
+      "console.log(shipments);",
+      "```",
+      "```md:README.md",
+      "# App. Install: npm install. Run: npm start. Test: npm test.",
+      "```",
+    ].join("\n");
+    const result = verifyAnswer({ answer, evidence: [], sources: [], failedTools: [], requireFiles: true });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join(" ")).toContain("routes/shipments.js");
+  });
+});

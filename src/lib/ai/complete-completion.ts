@@ -1,5 +1,5 @@
 import type OpenAI from "openai";
-import { continuationMessages, needsContinuation } from "./complete-output";
+import { continuationMessages, hasUnclosedCodeFence as hasUnclosed, needsContinuation } from "./complete-output";
 
 /**
  * Non-streaming complete completion: keeps asking the model to continue
@@ -18,6 +18,13 @@ export async function completeCompletion(input: {
   signal?: AbortSignal;
   timeoutMs?: number;
   extraBody?: Record<string, unknown>;
+  /**
+   * Build completeness hook: files still missing from the text so
+   * far. When it returns any, the model is asked to deliver exactly
+   * those, even if it stopped cleanly. This is how a manifest that
+   * promised 13 files cannot end after delivering 3.
+   */
+  missingFiles?: (text: string) => string[];
 }): Promise<{ text: string; finishReason: string | null; rounds: number }> {
   let text = "";
   let finishReason: string | null = null;
@@ -60,9 +67,10 @@ export async function completeCompletion(input: {
       continue;
     }
     if (rounds >= input.maxRounds) break;
-    if (!needsContinuation(finishReason, text)) break;
+    const missing = text.trim() && !hasUnclosed(text) ? input.missingFiles?.(text) ?? [] : [];
+    if (!needsContinuation(finishReason, text) && missing.length === 0) break;
     rounds += 1;
-    messages = [...input.messages, ...continuationMessages(text)];
+    messages = [...input.messages, ...continuationMessages(text, missing.length ? missing : undefined)];
   }
   return { text, finishReason, rounds };
 }

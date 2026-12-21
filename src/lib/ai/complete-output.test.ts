@@ -65,3 +65,71 @@ describe("complete output engine", () => {
     expect(files[0].path).not.toContain("..");
   });
 });
+
+describe("manifest completeness, run 3168f93b regression", () => {
+  const partial = [
+    "**File manifest**",
+    "",
+    "```",
+    "logistics-app/",
+    "├── package.json",
+    "├── .env.example",
+    "├── README.md",
+    "├── db/",
+    "│   ├── schema.sql",
+    "│   └── seed.js",
+    "├── server.js",
+    "├── middleware/",
+    "│   ├── auth.js",
+    "│   └── validate.js",
+    "├── routes/",
+    "│   ├── shipments.js",
+    "│   ├── drivers.js",
+    "│   ├── warehouses.js",
+    "│   └── tracking.js",
+    "└── tests/",
+    "    └── shipments.test.js",
+    "```",
+    "",
+    "```json:package.json",
+    '{"name":"logistics-app","main":"server.js","scripts":{"start":"node server.js","seed":"node db/seed.js","test":"node --test tests/"}}',
+    "```",
+    "",
+    "```text:.env.example",
+    "PORT=3000",
+    "```",
+    "",
+    "```sql:db/schema.sql",
+    "CREATE TABLE shipments (id INTEGER PRIMARY KEY);",
+    "```",
+    "",
+    "Continue with the next chunk: `db/seed.js`, `middleware/auth.js`, `middleware/validate.js`.",
+  ].join("\n");
+
+  it("parses every promised file from the tree manifest", async () => {
+    const { promisedFiles } = await import("./complete-output");
+    expect(promisedFiles(partial)).toHaveLength(13);
+    expect(promisedFiles(partial)).toContain("routes/tracking.js");
+    expect(promisedFiles(partial)).toContain("tests/shipments.test.js");
+  });
+
+  it("does not count the manifest tree as a delivered file", () => {
+    const files = extractCodeFiles(partial);
+    expect(files.map((file) => file.path)).toEqual(["package.json", ".env.example", "db/schema.sql"]);
+  });
+
+  it("names the 10 missing files and continues despite a clean stop", async () => {
+    const { missingPromisedFiles, missingReferencedFiles } = await import("./complete-output");
+    expect(missingPromisedFiles(partial)).toHaveLength(10);
+    expect(missingPromisedFiles(partial)).toContain("README.md");
+    expect(missingPromisedFiles(partial)).toContain("server.js");
+    expect(missingReferencedFiles(partial)).toContain("server.js");
+    expect(missingReferencedFiles(partial)).toContain("db/seed.js");
+    expect(needsContinuation("stop", partial)).toBe(true);
+    expect(isCompleteAnswer("stop", partial)).toBe(false);
+    const messages = continuationMessages(partial);
+    expect(messages[1].content).toContain("README.md");
+    expect(messages[1].content).toContain("server.js");
+    expect(messages[1].content).toContain("Do not repeat");
+  });
+});

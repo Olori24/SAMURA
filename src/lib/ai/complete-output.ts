@@ -13,6 +13,8 @@ export type CodeFile = {
   language: string;
   content: string;
   complete: boolean;
+  /** True when the fence carried an exact path, not a generated name. */
+  declared: boolean;
 };
 
 const FENCE = /^```([^\s`]*)\s*$/;
@@ -26,9 +28,19 @@ export function hasUnclosedCodeFence(text: string): boolean {
   return open;
 }
 
+/** True when the answer stops by promising more content later. */
+export function hasContinuationPromise(text: string): boolean {
+  const tail = text.slice(-800);
+  return /(continue with (?:the )?next chunk|next chunk\s*:|continued in (?:the )?next|i(?:'ll| will) continue|remaining files?\s*:|to be continued)/i.test(tail);
+}
+
 /**
  * Decide whether an answer must be continued. `finishReason` is the
  * provider value ("length" means the output cap cut the answer off).
+ * A model can also stop cleanly (finish "stop") after promising the
+ * next chunk, or after delivering only part of its own file manifest:
+ * run 3168f93b promised 13 files, delivered 3, and ended with
+ * "Continue with the next chunk". That is incomplete, not delivered.
  */
 export function needsContinuation(
   finishReason: string | null | undefined,
@@ -36,18 +48,25 @@ export function needsContinuation(
 ): boolean {
   if (!text.trim()) return false;
   if (finishReason === "length") return true;
-  return hasUnclosedCodeFence(text);
+  if (hasUnclosedCodeFence(text)) return true;
+  if (hasContinuationPromise(text)) return true;
+  const files = extractCodeFiles(text);
+  const declared = files.filter((file) => file.complete && file.declared);
+  return declared.length > 0 && missingPromisedFiles(text, files).length > 0;
 }
 
 /** Messages that resume an answer exactly where it stopped. */
-export function continuationMessages(partial: string) {
+export function continuationMessages(partial: string, missingOverride?: string[]) {
+  const missing = [...(missingOverride ?? [...missingPromisedFiles(partial), ...missingReferencedFiles(partial)])]
+    .filter((path, index, all) => all.indexOf(path) === index);
+  const instruction = missing.length
+    ? "Continue exactly where you stopped. These promised or referenced files are still missing: " +
+      missing.join(", ") +
+      ". Deliver ONLY those missing files now, each one complete in its own code fence labelled with its exact path. Do not repeat anything already written, do not restate the manifest, and do not add a preamble or reasoning. If every missing file cannot fit in this chunk, deliver as many complete files as fit and stop only after a closed code fence: you will be asked again for the rest. Never write that you will continue with the next chunk. After the last missing file, close every code fence and finish with exact install, run and test instructions."
+    : "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished. Never write that you will continue with the next chunk.";
   return [
     { role: "assistant" as const, content: partial },
-    {
-      role: "user" as const,
-      content:
-        "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished.",
-    },
+    { role: "user" as const, content: instruction },
   ];
 }
 
@@ -88,12 +107,15 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
 
   const flush = (complete: boolean) => {
     const content = buffer.join("\n").replace(/\n$/, "");
-    if (content.trim()) {
+    // A file tree manifest is a promise, not a delivered file. Counting
+    // it made a 3 file delivery look like 4 files in run 3168f93b.
+    if (content.trim() && (declaredPath || !isFileTree(content))) {
       files.push({
         path: safePath(declaredPath, language, files.length),
         language: language || "text",
         content: content + "\n",
         complete,
+        declared: Boolean(declaredPath),
       });
     }
     buffer = [];
@@ -125,6 +147,142 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
   }
   if (inFence) flush(false);
   return files;
+}
+
+
+/** True when a fence holds a file tree manifest, not file content. */
+export function isFileTree(content: string): boolean {
+  const branches = content.split("\n").filter((line) => /(?:├──|└──)/.test(line));
+  return branches.length >= 2;
+}
+
+function cleanPromisedPath(raw: string): string {
+  return raw.trim().replace(/^[`'"]+|[`'",.;:]+$/g, "").replace(/^\.\//, "");
+}
+
+function looksLikeFilePath(path: string): boolean {
+  return /^(?:[\w.-]+\/)*[\w.-]+$/.test(path) &&
+    (path.includes(".") || /(?:^|\/)(?:Dockerfile|Makefile|README|LICENSE)$/.test(path));
+}
+
+/**
+ * Every file the answer promised: its tree or bullet manifest, plus
+ * any "continue with the next chunk" or "remaining files" list. A
+ * manifest is a contract. Delivering part of it is not delivery.
+ */
+export function promisedFiles(markdown: string): string[] {
+  const promised: string[] = [];
+  const add = (raw: string) => {
+    const path = cleanPromisedPath(raw);
+    if (looksLikeFilePath(path) && !promised.includes(path)) promised.push(path);
+  };
+  const stack: string[] = [];
+  let inManifestList = false;
+  let manifestLinesLeft = 0;
+  for (const line of markdown.split("\n")) {
+    const tree = line.match(/^([│| ]*?)(?:├──|└──)\s+(\S+)/);
+    if (tree) {
+      const depth = tree[1].length === 0 ? 1 : Math.floor((tree[1].length + 2) / 4) + 1;
+      const name = tree[2];
+      if (name.endsWith("/")) {
+        stack[depth - 1] = name.slice(0, -1);
+        stack.length = depth;
+      } else {
+        add([...stack.slice(0, depth - 1), name].join("/"));
+      }
+      continue;
+    }
+    if (/\b(file manifest|manifest|files included)\b/i.test(line) && !line.includes("```")) {
+      inManifestList = true;
+      manifestLinesLeft = 30;
+      continue;
+    }
+    if (inManifestList) {
+      if (line.includes("```")) { inManifestList = false; continue; }
+      if (--manifestLinesLeft <= 0) { inManifestList = false; continue; }
+      const bullet = line.match(/^\s*(?:[-*]|\d+[.)])\s+`?([\w./-]+)`?/);
+      if (bullet) add(bullet[1]);
+    }
+  }
+  for (const match of markdown.matchAll(/(?:continue with (?:the )?next chunk|remaining files?)\s*:([^\n]*)/gi)) {
+    for (const token of match[1].matchAll(/`([^`]+)`/g)) add(token[1]);
+  }
+  return promised;
+}
+
+function sameDeliveredPath(promised: string, delivered: string): boolean {
+  if (promised === delivered) return true;
+  // Allow one root folder difference: manifest "db/seed.js" delivered
+  // as "logistics-app/db/seed.js", or the reverse. A file delivered in
+  // the wrong folder deeper than that still counts as missing.
+  const a = promised.split("/");
+  const b = delivered.split("/");
+  if (Math.abs(a.length - b.length) !== 1) return false;
+  const [shorter, longer] = a.length < b.length ? [a, b] : [b, a];
+  return shorter.every((part, index) => part === longer[index + 1]);
+}
+
+/** Promised files with no complete labelled fence in the answer. */
+export function missingPromisedFiles(markdown: string, files: readonly CodeFile[] = extractCodeFiles(markdown)): string[] {
+  const delivered = files.filter((file) => file.complete && file.declared).map((file) => file.path);
+  return promisedFiles(markdown).filter(
+    (path) => !delivered.some((candidate) => sameDeliveredPath(path, candidate)),
+  );
+}
+
+function resolveRelative(fromFile: string, specifier: string): string {
+  const parts = fromFile.split("/").slice(0, -1);
+  for (const part of specifier.split("/")) {
+    if (part === "." || part === "") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return parts.join("/");
+}
+
+/**
+ * Files the delivered code itself references but the answer never
+ * delivered: the package.json entry point and start or seed scripts,
+ * and relative imports. Run 3168f93b pointed "main" and "start" at a
+ * server.js that was never delivered, so the app could not run.
+ */
+export function missingReferencedFiles(markdown: string, files: readonly CodeFile[] = extractCodeFiles(markdown)): string[] {
+  const complete = files.filter((file) => file.complete && file.declared);
+  const delivered = complete.map((file) => file.path);
+  const extensions = ["", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".css"];
+  const exists = (path: string) => {
+    // A start script or import may name the compiled .js while the
+    // delivered source is the .ts twin, and the reverse.
+    const stem = path.replace(/\.[cm]?[tj]sx?$/, "");
+    const variants = stem === path
+      ? extensions.map((ext) => path + ext)
+      : [path, stem + ".ts", stem + ".tsx", stem + ".js", stem + ".mjs", stem + ".jsx"];
+    return variants.some((variant) => delivered.some((candidate) => sameDeliveredPath(variant, candidate))) ||
+      extensions.slice(1).some((ext) => delivered.some((candidate) => sameDeliveredPath(path + "/index" + ext, candidate)));
+  };
+  const missing: string[] = [];
+  const require_ = (path: string) => {
+    const clean = cleanPromisedPath(path);
+    if (clean && !exists(clean) && !missing.includes(clean)) missing.push(clean);
+  };
+  for (const file of complete) {
+    if (/(?:^|\/)package\.json$/.test(file.path)) {
+      try {
+        const pkg = JSON.parse(file.content) as { main?: unknown; scripts?: Record<string, unknown> };
+        if (typeof pkg.main === "string") require_(pkg.main);
+        for (const script of Object.values(pkg.scripts ?? {})) {
+          if (typeof script !== "string") continue;
+          for (const match of script.matchAll(/\bnode\s+(?:--[\w-]+\s+)*([\w./-]+\.[cm]?js)\b/g)) require_(match[1]);
+        }
+      } catch { /* invalid package.json is reported by the verifier */ }
+    }
+    if (/\.[cm]?[tj]sx?$/.test(file.path)) {
+      for (const match of file.content.matchAll(/(?:from\s+|import\s*\(|require\s*\()\s*["'](\.{1,2}\/[^"']+)["']/g)) {
+        require_(resolveRelative(file.path, match[1]));
+      }
+    }
+  }
+  return missing;
 }
 
 /** One downloadable bundle containing every complete file, clearly split. */
