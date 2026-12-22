@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type OpenAI from "openai";
-import { completeWithFallback, tokenBudgets, type ProviderCandidate } from "./fallback-completion";
+import { attemptTimeoutMs, completeWithFallback, isFreeRoute, tokenBudgets, type ProviderCandidate } from "./fallback-completion";
+import { completeCompletion } from "./complete-completion";
 
 function fakeClient(handler: (maxTokens: number) => { content: string; finish?: string } | Error): OpenAI {
   return {
@@ -108,5 +109,78 @@ describe("small chunk continuation", () => {
     });
     expect(result.text).toBe("real content at last");
     expect(calls).toBe(3);
+  });
+});
+
+describe("openrouter free timeout route", () => {
+  it("starts chunked and caps per request timeouts", () => {
+    expect(isFreeRoute({ provider: "openrouter", model: "openrouter/free" })).toBe(true);
+    expect(isFreeRoute({ provider: "openrouter", model: "vendor/model:free" })).toBe(true);
+    expect(isFreeRoute({ provider: "openrouter", model: "openai/gpt-4.1" })).toBe(false);
+    expect(tokenBudgets(16000, true)).toEqual([2000, 1200]);
+    expect(tokenBudgets(8000, true)).toEqual([2000, 1200]);
+    expect(attemptTimeoutMs({ budget: 2000, freeRoute: true, requestedMs: 120000 })).toBe(45000);
+    expect(attemptTimeoutMs({ budget: 1200, freeRoute: true, requestedMs: 120000 })).toBe(35000);
+  });
+
+  it("never asks free route for 8000 or 4000, timeout at 2000 retries 1200", async () => {
+    const seen: Array<{ maxTokens: number; timeout?: number }> = [];
+    const client = {
+      chat: { completions: { create: async (request: { max_tokens: number }, options?: { timeout?: number }) => {
+        seen.push({ maxTokens: request.max_tokens, timeout: options?.timeout });
+        if (request.max_tokens >= 2000) throw new Error("Request timed out.");
+        return { choices: [{ message: { content: "complete files in small chunks" }, finish_reason: "stop" }] };
+      } } },
+    } as unknown as OpenAI;
+    const result = await completeWithFallback({
+      candidates: [{ client, provider: "openrouter", model: "openrouter/free" }],
+      messages, maxTokens: 16000, maxRounds: 8, timeoutMs: 120000, deadlineMs: 240000,
+    });
+    expect(result.text).toContain("complete files");
+    expect(seen.map((x) => x.maxTokens)).toEqual([2000, 1200]);
+    expect(seen.map((x) => x.timeout)).toEqual([45000, 35000]);
+    expect(result.attempts.map((a) => a.maxTokens)).toEqual([2000, 1200]);
+  });
+
+  it("retries smallest chunk once after a timeout", async () => {
+    let calls1200 = 0;
+    const client = {
+      chat: { completions: { create: async (request: { max_tokens: number }) => {
+        if (request.max_tokens >= 2000) throw new Error("Request timed out.");
+        calls1200 += 1;
+        if (calls1200 === 1) throw new Error("Request timed out.");
+        return { choices: [{ message: { content: "files after retry" }, finish_reason: "stop" }] };
+      } } },
+    } as unknown as OpenAI;
+    const result = await completeWithFallback({
+      candidates: [{ client, provider: "openrouter", model: "openrouter/free" }],
+      messages, maxTokens: 8000, maxRounds: 8, timeoutMs: 120000, deadlineMs: 240000,
+    });
+    expect(result.text).toBe("files after retry");
+    expect(result.attempts.map((a) => a.maxTokens)).toEqual([2000, 1200, 1200]);
+    expect(result.attempts[1].outcome).toContain("retrying smallest chunk");
+  });
+
+  it("preserves partial files when the attempt deadline passes between chunks", async () => {
+    let calls = 0;
+    const client = {
+      chat: { completions: { create: async () => {
+        calls += 1;
+        return { choices: [{ message: { content: "```ts:app.ts\npartial" }, finish_reason: "length" }] };
+      } } },
+    } as unknown as OpenAI;
+    const realNow = Date.now;
+    let tick = 0;
+    Date.now = () => (tick++ === 0 ? 1000 : 999999);
+    try {
+      const result = await completeCompletion({
+        client, model: "openrouter/free", messages, maxTokens: 1200, maxRounds: 12,
+        timeoutMs: 35000, deadlineAt: 5000,
+      });
+      expect(result.text).toContain("partial");
+      expect(calls).toBe(1);
+    } finally {
+      Date.now = realNow;
+    }
   });
 });

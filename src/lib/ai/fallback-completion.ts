@@ -29,9 +29,39 @@ export interface ProviderAttempt {
  * on. Continuation rounds still let a smaller budget finish a long
  * answer file by file.
  */
-export function tokenBudgets(maxTokens: number): number[] {
-  const steps = [maxTokens, 4000, 2000, 1200].filter((n) => n <= maxTokens && n > 0);
-  return [...new Set(steps)];
+export function isFreeRoute(candidate: Pick<ProviderCandidate, "provider" | "model">): boolean {
+  return candidate.provider === "openrouter"
+    && (candidate.model === "openrouter/free" || candidate.model.endsWith(":free"));
+}
+
+export function tokenBudgets(maxTokens: number, freeRoute = false): number[] {
+  // Signed in rerun evidence: openrouter/free timed out at 8000 and
+  // again at 4000, consuming the whole synthesis deadline before the
+  // chunked budgets were ever tried, so no files were produced. A
+  // free route therefore starts chunked and never asks for a large
+  // single response. Continuation rounds assemble the full answer.
+  const steps = (freeRoute ? [2000, 1200] : [maxTokens, 4000, 2000, 1200])
+    .filter((n) => n <= maxTokens && n > 0);
+  return steps.length ? [...new Set(steps)] : [maxTokens];
+}
+
+/**
+ * Per request timeout cap. One hung request must never consume the
+ * whole synthesis deadline: smaller chunks get shorter caps so a
+ * timeout still leaves time to retry smaller or fall through.
+ */
+export function attemptTimeoutMs(input: { budget: number; freeRoute: boolean; requestedMs: number }): number {
+  const cap = input.freeRoute
+    ? (input.budget <= 1200 ? 35_000 : 45_000)
+    : input.budget <= 2000 ? 60_000
+    : input.budget <= 4000 ? 90_000
+    : input.requestedMs;
+  return Math.min(input.requestedMs, cap);
+}
+
+export function isTimeoutError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /timed? ?out|timeout|aborted|deadline/i.test(message);
 }
 
 /** Short, secret free description of a provider failure for checkpoints. */
@@ -64,13 +94,27 @@ export async function completeWithFallback(input: {
   const attempts: ProviderAttempt[] = [];
   const startedAt = Date.now();
   const deadlineMs = input.deadlineMs ?? 240_000;
-  for (const candidate of input.candidates) {
-    for (const budget of tokenBudgets(input.maxTokens)) {
-      const remaining = deadlineMs - (Date.now() - startedAt);
+  const deadlineAt = startedAt + deadlineMs;
+  const plan = input.candidates.flatMap((candidate) =>
+    tokenBudgets(input.maxTokens, isFreeRoute(candidate)).map((budget) => ({ candidate, budget })));
+  for (let planIndex = 0; planIndex < plan.length; planIndex++) {
+    const { candidate, budget } = plan[planIndex];
+    const freeRoute = isFreeRoute(candidate);
+    // A timeout at the smallest chunk retries that chunk once, while
+    // time remains, instead of failing the run with no files.
+    const maxTries = budget === Math.min(...tokenBudgets(input.maxTokens, freeRoute)) ? 2 : 1;
+    for (let attemptTry = 0; attemptTry < maxTries; attemptTry++) {
+      const remaining = deadlineAt - Date.now();
       if (remaining < 10_000) {
         attempts.push({ provider: candidate.provider, model: candidate.model, maxTokens: budget, outcome: "skipped, synthesis deadline reached" });
         continue;
       }
+      // Reserve time for later budgets and providers so the first
+      // attempt cannot starve every fallback, but never reserve more
+      // than half of what is left.
+      const laterAttempts = plan.length - planIndex - 1;
+      const reserveMs = Math.min(laterAttempts * 25_000, Math.floor(remaining / 2));
+      const attemptDeadlineAt = Date.now() + Math.max(15_000, remaining - reserveMs);
       try {
         const chunked = budget <= CHUNK_BUDGET;
         const completion = await completeCompletion({
@@ -81,12 +125,13 @@ export async function completeWithFallback(input: {
             : input.messages,
           maxTokens: budget,
           // Small chunks need more continuation rounds to reach the
-          // same total length: 1200 tokens across 9 responses still
+          // same total length: 1200 tokens across 12 responses still
           // delivers a complete small app, file by file.
-          maxRounds: chunked ? Math.max(input.maxRounds, 8) : input.maxRounds,
+          maxRounds: chunked ? Math.max(input.maxRounds, 12) : input.maxRounds,
           extraBody: candidate.extraBody,
           temperature: input.temperature,
-          timeoutMs: Math.min(input.timeoutMs, remaining),
+          timeoutMs: attemptTimeoutMs({ budget, freeRoute, requestedMs: input.timeoutMs }),
+          deadlineAt: attemptDeadlineAt,
           missingFiles: input.missingFiles,
         });
         const text = completion.text.trim();
@@ -98,8 +143,14 @@ export async function completeWithFallback(input: {
           provider: candidate.provider, model: candidate.model, maxTokens: budget,
           outcome: "empty answer" + (completion.finishReason ? " (finish: " + completion.finishReason + ")" : ""),
         });
+        break;
       } catch (error) {
-        attempts.push({ provider: candidate.provider, model: candidate.model, maxTokens: budget, outcome: describeProviderError(error) });
+        const timedOut = isTimeoutError(error);
+        attempts.push({
+          provider: candidate.provider, model: candidate.model, maxTokens: budget,
+          outcome: describeProviderError(error) + (timedOut && attemptTry + 1 < maxTries ? ", retrying smallest chunk" : ""),
+        });
+        if (!timedOut) break;
       }
     }
   }
