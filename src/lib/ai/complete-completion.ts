@@ -17,6 +17,8 @@ export async function completeCompletion(input: {
   temperature?: number;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Epoch ms after which no new provider request may start. */
+  deadlineAt?: number;
   extraBody?: Record<string, unknown>;
   /**
    * Build completeness hook: files still missing from the text so
@@ -32,6 +34,16 @@ export async function completeCompletion(input: {
   let emptyRetries = 0;
   let messages = input.messages;
   for (;;) {
+    const remainingMs = input.deadlineAt === undefined ? undefined : input.deadlineAt - Date.now();
+    if (remainingMs !== undefined && remainingMs <= 0) {
+      // Preserve partial files already delivered instead of throwing
+      // them away: the caller verifier can append what is missing.
+      if (text.trim()) break;
+      throw new Error("Provider request timed out before any content was produced.");
+    }
+    const requestTimeoutMs = remainingMs === undefined
+      ? input.timeoutMs
+      : Math.min(input.timeoutMs ?? remainingMs, remainingMs);
     const completion = await input.client.chat.completions.create(
       {
         model: input.model,
@@ -42,7 +54,7 @@ export async function completeCompletion(input: {
       } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
       {
         ...(input.signal ? { signal: input.signal } : {}),
-        ...(input.timeoutMs ? { timeout: input.timeoutMs } : {}),
+        ...(requestTimeoutMs ? { timeout: requestTimeoutMs } : {}),
       },
     );
     const choice = completion.choices[0];
