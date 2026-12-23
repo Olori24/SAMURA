@@ -56,15 +56,35 @@ export function needsContinuation(
     (missingPromisedFiles(text, files).length > 0 || missingReferencedFiles(text, files).length > 0);
 }
 
-/** Messages that resume an answer exactly where it stopped. */
-export function continuationMessages(partial: string, missingOverride?: string[]) {
+/**
+ * The single next file a continuation step must deliver: a truncated
+ * (unclosed) declared file first, otherwise the first promised or
+ * referenced file that is still missing. One file per step keeps each
+ * provider round small enough to finish and close its fence, instead
+ * of one long output that truncates mid file and drops the rest
+ * (23 Dec 2026 rerun: data.js truncated, app.js and README.md lost).
+ */
+export function nextMissingFile(partial: string, missingOverride?: string[]): string | null {
+  const truncated = extractCodeFiles(partial).find((file) => !file.complete && file.declared);
+  if (truncated) return truncated.path;
   const missing = [...(missingOverride ?? [...missingPromisedFiles(partial), ...missingReferencedFiles(partial)])]
     .filter((path, index, all) => all.indexOf(path) === index);
-  const instruction = missing.length
-    ? "Continue exactly where you stopped. These promised or referenced files are still missing: " +
-      missing.join(", ") +
-      ". Deliver ONLY those missing files now, each one complete in its own code fence labelled with its exact path. Do not repeat anything already written, do not restate the manifest, and do not add a preamble or reasoning. If every missing file cannot fit in this chunk, deliver as many complete files as fit and stop only after a closed code fence: you will be asked again for the rest. Never write that you will continue with the next chunk. After the last missing file, close every code fence and finish with exact install, run and test instructions."
-    : "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished. Never write that you will continue with the next chunk.";
+  return missing[0] ?? null;
+}
+
+/** Messages that resume an answer exactly where it stopped, one file per step. */
+export function continuationMessages(partial: string, missingOverride?: string[]) {
+  const truncated = extractCodeFiles(partial).find((file) => !file.complete && file.declared);
+  const next = nextMissingFile(partial, missingOverride);
+  const instruction = truncated
+    ? "Continue exactly where you stopped, mid file. Finish ONLY the truncated file " +
+      truncated.path +
+      " now: output the remaining content of that same file from the exact stopping point, then close its code fence and stop. Do not restart the file, Do not repeat anything already written, do not start any other file, and do not add a preamble or reasoning. You will be asked again for the next missing file. Never write that you will continue with the next chunk."
+    : next
+      ? "Continue exactly where you stopped. Deliver ONLY this one missing file now: " +
+        next +
+        ". Output it complete in its own code fence labelled with its exact path, close the fence, then stop. Do not deliver any other file in this step, Do not repeat anything already written, do not restate the manifest, and do not add a preamble or reasoning. You will be asked again for the next missing file, and after the last one for exact install, run and test instructions. Never write that you will continue with the next chunk."
+      : "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished. Never write that you will continue with the next chunk.";
   return [
     { role: "assistant" as const, content: partial },
     { role: "user" as const, content: instruction },
@@ -147,14 +167,26 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
     if (inFence) buffer.push(line);
   }
   if (inFence) flush(false);
-  return files;
+  // A restarted file replaces its truncated earlier copy: the panel
+  // must show one complete file per path, never a fragment plus a
+  // duplicate (23 Dec 2026 rerun showed 3 files including file-1.txt).
+  // Only a truncated copy is replaced by its complete restart.
+  // Duplicate complete files stay visible so the verifier fails them.
+  return files.filter((file, index) =>
+    file.complete || !files.some((later, laterIndex) =>
+      laterIndex > index && later.path === file.path && later.complete));
 }
 
 
-/** True when a fence holds a file tree manifest, not file content. */
+/** True when a fence holds a file tree or plain manifest list, not file content. */
 export function isFileTree(content: string): boolean {
-  const branches = content.split("\n").filter((line) => /(?:├──|└──)/.test(line));
-  return branches.length >= 2;
+  const lines = content.split("\n").map((line) => line.trim()).filter(Boolean);
+  const branches = lines.filter((line) => /(?:├──|└──)/.test(line));
+  if (branches.length >= 2) return true;
+  // Plain manifest: most lines are bare file paths, no code punctuation.
+  const pathLines = lines.filter((line) =>
+    /^(?:[-*]\s*)?`?(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+`?$/.test(line));
+  return lines.length >= 2 && pathLines.length >= 2 && pathLines.length / lines.length >= 0.8;
 }
 
 function cleanPromisedPath(raw: string): string {

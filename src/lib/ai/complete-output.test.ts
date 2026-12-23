@@ -128,8 +128,10 @@ describe("manifest completeness, run 3168f93b regression", () => {
     expect(needsContinuation("stop", partial)).toBe(true);
     expect(isCompleteAnswer("stop", partial)).toBe(false);
     const messages = continuationMessages(partial);
+    // One file per step: only the first missing file is requested.
+    expect(messages[1].content).toContain("ONLY this one missing file");
     expect(messages[1].content).toContain("README.md");
-    expect(messages[1].content).toContain("server.js");
+    expect(messages[1].content).not.toContain("server.js");
     expect(messages[1].content).toContain("Do not repeat");
   });
 });
@@ -143,5 +145,57 @@ describe("referenced file continuation", () => {
       "Done.",
     ].join("\n");
     expect(needsContinuation("stop", partial)).toBe(true);
+  });
+});
+
+describe("chunked one file delivery, 23 Dec 2026 rerun regression", () => {
+  const rerun = [
+    "**File manifest**",
+    "- index.html",
+    "- styles.css",
+    "- data.js",
+    "- app.js",
+    "- README.md",
+    "",
+    "```html:index.html",
+    "<!doctype html><html><body>Hi</body></html>",
+    "```",
+    "```css:styles.css",
+    "body { margin: 0; }",
+    "```",
+    "```js:data.js",
+    "export const rows = [",
+    "  { name: \"Ada\", score:",
+  ].join("\n");
+
+  it("finishes the truncated file first, alone", async () => {
+    const { nextMissingFile } = await import("./complete-output");
+    expect(nextMissingFile(rerun)).toBe("data.js");
+    const messages = continuationMessages(rerun);
+    expect(messages[1].content).toContain("Finish ONLY the truncated file data.js");
+    expect(messages[1].content).not.toContain("app.js");
+    expect(needsContinuation("stop", rerun)).toBe(true);
+  });
+
+  it("then requests exactly one missing file per step", async () => {
+    const { nextMissingFile, missingPromisedFiles } = await import("./complete-output");
+    const finished = rerun + " 9 }];\n```\n";
+    expect(missingPromisedFiles(finished)).toEqual(["app.js", "README.md"]);
+    expect(nextMissingFile(finished)).toBe("app.js");
+    const messages = continuationMessages(finished);
+    expect(messages[1].content).toContain("ONLY this one missing file now: app.js");
+    expect(messages[1].content).not.toContain("README.md");
+  });
+
+  it("does not count a plain manifest list as file-1.txt", () => {
+    const answer = "```text\nindex.html\nstyles.css\ndata.js\napp.js\nREADME.md\n```\n\n```html:index.html\n<p>Hi</p>\n```";
+    expect(extractCodeFiles(answer).map((file) => file.path)).toEqual(["index.html"]);
+  });
+
+  it("a restarted complete file replaces its truncated copy", () => {
+    const answer = rerun + "\n```js:data.js\nexport const rows = [];\n```\n";
+    const data = extractCodeFiles(answer).filter((file) => file.path === "data.js");
+    expect(data).toHaveLength(1);
+    expect(data[0].complete).toBe(true);
   });
 });

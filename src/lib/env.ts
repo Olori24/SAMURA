@@ -32,7 +32,7 @@ const envSchema = z.object({
   SAMURA_MAX_INPUT_CHARS: z.coerce.number().int().positive().max(120000).default(48000),
   SAMURA_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(32000).default(8000),
   SAMURA_CODE_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(32000).default(16000),
-  SAMURA_MAX_CONTINUATION_ROUNDS: z.coerce.number().int().min(0).max(12).default(8),
+  SAMURA_MAX_CONTINUATION_ROUNDS: z.coerce.number().int().min(0).max(24).default(16),
 });
 
 export function getServerEnv() {

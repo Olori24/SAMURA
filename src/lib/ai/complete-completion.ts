@@ -49,7 +49,9 @@ export async function completeCompletion(input: {
         model: input.model,
         messages,
         ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
-        max_tokens: input.maxTokens,
+        // Continuation rounds deliver one file per step, so cap them
+        // small enough for that file to finish and close its fence.
+        max_tokens: rounds > 0 ? Math.min(input.maxTokens, 4000) : input.maxTokens,
         ...(input.extraBody ?? {}),
       } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
       {
