@@ -181,7 +181,10 @@ export async function POST(request: Request) {
       messages: providerMessages,
       stream: true,
       ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
-      max_tokens: parsed.data.mode === "code" ? env.SAMURA_CODE_MAX_OUTPUT_TOKENS : env.SAMURA_MAX_OUTPUT_TOKENS,
+      // Chunked delivery: cap each code round so one file can finish
+      // and close its fence; continuation rounds fetch missing files
+      // one at a time instead of one long truncating output.
+      max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
     }, { signal: abortController.signal });
   } catch (error) {
     unlinkRequestAbort();
@@ -238,7 +241,7 @@ export async function POST(request: Request) {
             messages: [...providerMessages, ...continuationMessages(fullText)],
             stream: true,
             ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
-            max_tokens: parsed.data.mode === "code" ? env.SAMURA_CODE_MAX_OUTPUT_TOKENS : env.SAMURA_MAX_OUTPUT_TOKENS,
+            max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 4000) : env.SAMURA_MAX_OUTPUT_TOKENS,
           }, { signal: abortController.signal });
         }
         if (!fullText.trim()) outcome = "empty";
