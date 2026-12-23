@@ -259,3 +259,68 @@ describe("remaining defects, manifest sixth file and module README", () => {
     expect(needsContinuation("stop", corrected)).toBe(false);
   });
 });
+
+describe("extraction defects, 23 Dec 2026 final proof regression", () => {
+  const manifest = ["**File manifest**","- index.html","- styles.css","- data.js","- app.js","- README.md",""].join("\n");
+  it("named headings name plain fences, exactly five named files", () => {
+    const answer = manifest + [
+      "## index.html","```html",'<script type="module" src="app.js"></script>',"```",
+      "## styles.css","```css","body { margin: 0; }","```",
+      "## data.js","```js","export const rows = [];","```",
+      "## app.js","```js","import { rows } from './data.js';","```",
+      "## README.md","```md","# App. Run: python3 -m http.server 8000 then http://localhost:8000","```",
+    ].join("\n");
+    expect(extractCodeFiles(answer).map((f) => f.path)).toEqual(["index.html","styles.css","data.js","app.js","README.md"]);
+    expect(needsContinuation("stop", answer)).toBe(false);
+  });
+  it("generic fences under a manifest take promised names in order", () => {
+    const answer = manifest + [
+      "```html",'<script type="module" src="app.js"></script>',"```",
+      "```css","body { margin: 0; }","```",
+      "```js","export const rows = [];","```",
+      "```js","import { rows } from './data.js';","```",
+      "```md","# App. Run: python3 -m http.server 8000 then http://localhost:8000","```",
+    ].join("\n");
+    expect(extractCodeFiles(answer).map((f) => f.path)).toEqual(["index.html","styles.css","data.js","app.js","README.md"]);
+    expect(needsContinuation("stop", answer)).toBe(false);
+  });
+  it("plain text README under its heading is delivered", () => {
+    const answer = manifest + [
+      "```html:index.html",'<script type="module" src="app.js"></script>',"```",
+      "```css:styles.css","body { margin: 0; }","```",
+      "```js:data.js","export const rows = [];","```",
+      "```js:app.js","import { rows } from './data.js';","```",
+      "## README.md","","# App","","Run: python3 -m http.server 8000 then open http://localhost:8000",
+    ].join("\n");
+    const files = extractCodeFiles(answer);
+    expect(files.map((f) => f.path)).toEqual(["index.html","styles.css","data.js","app.js","README.md"]);
+    expect(files[4].content).toContain("http.server");
+    expect(needsContinuation("stop", answer)).toBe(false);
+  });
+  it("nested fences inside README create no extra files", () => {
+    const answer = manifest + [
+      "```html:index.html",'<script type="module" src="app.js"></script>',"```",
+      "```css:styles.css","body { margin: 0; }","```",
+      "```js:data.js","export const rows = [];","```",
+      "```js:app.js","import { rows } from './data.js';","```",
+      "```md:README.md","# App","","Run:","```bash","python3 -m http.server 8000","```","Then open http://localhost:8000","```",
+    ].join("\n");
+    const files = extractCodeFiles(answer);
+    expect(files.map((f) => f.path)).toEqual(["index.html","styles.css","data.js","app.js","README.md"]);
+    expect(files[4].content).toContain("```bash");
+    expect(hasUnclosedCodeFence(answer)).toBe(false);
+    expect(needsContinuation("stop", answer)).toBe(false);
+  });
+  it("four backtick README fence keeps nested fences inside", () => {
+    const answer = "````markdown:README.md\n# App\n```bash\npython3 -m http.server 8000\n```\n````";
+    const files = extractCodeFiles(answer);
+    expect(files.map((f) => f.path)).toEqual(["README.md"]);
+    expect(files[0].content).toContain("http.server");
+  });
+  it("generic partial delivery under a manifest continues for named missing files", async () => {
+    const { nextMissingFile } = await import("./complete-output");
+    const answer = manifest + "```html\n<p>Hi</p>\n```";
+    expect(needsContinuation("stop", answer)).toBe(true);
+    expect(nextMissingFile(answer)).toBe("styles.css");
+  });
+});

@@ -17,15 +17,47 @@ export type CodeFile = {
   declared: boolean;
 };
 
-const FENCE = /^```([^\s`]*)\s*$/;
+const FENCE = /^(`{3,})([^\s`]*)\s*$/;
 
 /** True when the markdown ends inside an unclosed code fence. */
 export function hasUnclosedCodeFence(text: string): boolean {
-  let open = false;
+  let openTicks = 0;
+  let nested = 0;
+  let markdownFile = false;
   for (const line of text.split("\n")) {
-    if (FENCE.test(line.trim())) open = !open;
+    const match = line.trim().match(FENCE);
+    if (!match) continue;
+    const ticks = match[1].length;
+    const info = match[2] ?? "";
+    if (!openTicks) {
+      openTicks = ticks;
+      nested = 0;
+      markdownFile = /(?:^|:)(?:[^\s]*\.md|md|markdown)$/i.test(info) || /\.md$/i.test(info);
+    } else if (markdownFile && ticks === openTicks && info) {
+      // A labelled fence inside a README is example content, not the
+      // end of the README file.
+      nested += 1;
+    } else if (markdownFile && ticks === openTicks && !info && nested > 0) {
+      nested -= 1;
+    } else if (ticks >= openTicks && !info) {
+      openTicks = 0;
+      markdownFile = false;
+    }
   }
-  return open;
+  return openTicks > 0;
+}
+
+/** Exact file path named by a heading or label line, if any. */
+function headingPath(line: string): string | null {
+  const cleaned = line.trim()
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^(?:file|filename|path)\s*:\s*/i, "")
+    .replace(/^\*\*(.+)\*\*$/, "$1")
+    .replace(/^`([^`]+)`$/, "$1")
+    .trim();
+  if (/^(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+$/.test(cleaned)) return cleaned;
+  if (/^README$/i.test(cleaned)) return "README.md";
+  return null;
 }
 
 /** True when the answer stops by promising more content later. */
@@ -51,10 +83,13 @@ export function needsContinuation(
   if (hasUnclosedCodeFence(text)) return true;
   if (hasContinuationPromise(text)) return true;
   const files = extractCodeFiles(text);
+  // A manifest is a contract even when every delivered fence was
+  // generic: file-1.html style names must continue into named files,
+  // never pass as a complete five file delivery.
+  if (missingPromisedFiles(text, files).length > 0) return true;
   const declared = files.filter((file) => file.complete && file.declared);
   return declared.length > 0 &&
-    (missingPromisedFiles(text, files).length > 0 || missingReferencedFiles(text, files).length > 0 ||
-      readmeNeedsLocalServer(files));
+    (missingReferencedFiles(text, files).length > 0 || readmeNeedsLocalServer(files));
 }
 
 /**
@@ -134,16 +169,32 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
   const files: CodeFile[] = [];
   const lines = markdown.split("\n");
   let inFence = false;
+  let openTicks = 0;
+  let nested = 0;
   let language = "";
   let declaredPath = "";
   let buffer: string[] = [];
   let fenceIsManifest = false;
   let recentProse: string[] = [];
+  // Plain README section: heading names README.md, body is prose with
+  // no fence. Capture it as the delivered file instead of dropping it.
+  let plainReadme: string[] | null = null;
+
+  const flushPlainReadme = () => {
+    if (plainReadme && plainReadme.join("\n").trim()) {
+      files.push({
+        path: "README.md",
+        language: "md",
+        content: plainReadme.join("\n").trim() + "\n",
+        complete: true,
+        declared: true,
+      });
+    }
+    plainReadme = null;
+  };
 
   const flush = (complete: boolean) => {
     const content = buffer.join("\n").replace(/\n$/, "");
-    // A file tree manifest is a promise, not a delivered file. Counting
-    // it made a 3 file delivery look like 4 files in run 3168f93b.
     if (content.trim() && !fenceIsManifest && (declaredPath || !isFileTree(content))) {
       files.push({
         path: safePath(declaredPath, language, files.length),
@@ -157,42 +208,90 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
     language = "";
     declaredPath = "";
     fenceIsManifest = false;
+    nested = 0;
+    openTicks = 0;
   };
 
   for (const line of lines) {
     const match = line.trim().match(FENCE);
     if (match && !inFence) {
+      // A fence right after a README heading is the README itself.
+      const heading = [...recentProse].reverse().map(headingPath).find(Boolean) ?? null;
+      if (plainReadme && !plainReadme.join("\n").trim()) plainReadme = null;
+      else flushPlainReadme();
       inFence = true;
-      const info = match[1] ?? "";
+      openTicks = match[1].length;
+      nested = 0;
+      const info = match[2] ?? "";
       const colon = info.indexOf(":");
       if (colon > 0) {
         language = info.slice(0, colon);
         declaredPath = info.slice(colon + 1);
       } else {
         language = info;
-        declaredPath = "";
+        // Named heading before a plain fence names the file:
+        // "## index.html" then ```html is index.html, not file-1.html.
+        declaredPath = heading ?? "";
       }
-      // A fence introduced as the manifest, file list or project
-      // structure is a promise, never a delivered file, whatever
-      // format the model chose inside it. Counting it turned an
-      // exact five file delivery into six files including file-1.txt.
       fenceIsManifest = !declaredPath &&
         /\b(file manifest|manifest|files included|file list|project structure|folder structure)\b/i.test(recentProse.join("\n"));
       recentProse = [];
       continue;
     }
     if (match && inFence) {
-      inFence = false;
-      flush(true);
+      const ticks = match[1].length;
+      const info = match[2] ?? "";
+      const markdownFile = /\.md$/i.test(declaredPath) || /^(?:md|markdown)$/i.test(language);
+      if (markdownFile && ticks === openTicks && info) {
+        // Nested example fence inside README content.
+        nested += 1;
+        buffer.push(line);
+        continue;
+      }
+      if (markdownFile && ticks === openTicks && !info && nested > 0) {
+        nested -= 1;
+        buffer.push(line);
+        continue;
+      }
+      if (ticks >= openTicks && !info) {
+        inFence = false;
+        flush(true);
+        continue;
+      }
+      buffer.push(line);
       continue;
     }
-    if (inFence) buffer.push(line);
+    if (inFence) { buffer.push(line); continue; }
+    const named = headingPath(line);
+    if (named && /^(?:#|\*\*|`|file\s*:)/i.test(line.trim())) {
+      flushPlainReadme();
+      if (/(?:^|\/)README\.md$/i.test(named)) plainReadme = [];
+      recentProse = [line.trim()];
+      continue;
+    }
+    if (plainReadme) plainReadme.push(line);
     else if (line.trim()) recentProse = [...recentProse.slice(-2), line.trim()];
   }
   if (inFence) flush(false);
-  // The manifest is a contract, not a sixth file. Drop any unlabelled
-  // fence whose content is mostly the delivered file paths, even when
-  // each path carries a description the tree check did not recognise.
+  flushPlainReadme();
+  // Generic fences under a manifest take the promised names in order,
+  // matched by extension, so the panel shows exactly the five named
+  // files instead of file-1.html to file-5.md.
+  const promised = promisedFiles(markdown);
+  if (promised.length >= 2) {
+    const taken = new Set(files.filter((f) => f.declared).map((f) => f.path));
+    for (const file of files) {
+      if (file.declared || !file.complete) continue;
+      const ext = file.path.split(".").pop()?.toLowerCase();
+      const matchPath = promised.find((path) =>
+        !taken.has(path) && path.split(".").pop()?.toLowerCase() === ext);
+      if (matchPath) {
+        file.path = matchPath;
+        file.declared = true;
+        taken.add(matchPath);
+      }
+    }
+  }
   const declaredPaths = new Set(files.filter((f) => f.declared).map((f) => f.path));
   const declaredNames = new Set([...declaredPaths].map((path) => path.split("/").pop()));
   const withoutManifest = files.filter((file) => {
@@ -202,10 +301,6 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
     const matched = tokens.filter((token) => declaredPaths.has(token) || declaredNames.has(token.split("/").pop()));
     return matched.length < 3 || matched.length / tokens.length < 0.8;
   });
-  // A restarted truncated file, or a corrected README, replaces its
-  // earlier copy: the panel must show one file per path, never a
-  // fragment or stale README plus its correction. Other duplicate
-  // complete files stay visible so the verifier fails them.
   return withoutManifest.filter((file, index) =>
     !withoutManifest.some((later, laterIndex) =>
       laterIndex > index && later.path === file.path && later.complete && file.declared &&

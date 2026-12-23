@@ -15,7 +15,7 @@ import { buildProviderMessages } from "@/lib/ai/provider-messages";
 import { continuationMessages, needsContinuation } from "@/lib/ai/complete-output";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const requestSchema = z.object({
   conversationId: z.string().uuid(),
@@ -213,12 +213,21 @@ export async function POST(request: Request) {
       let outcome = "complete";
       const emit = (payload: Record<string, unknown>) => controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\n\n"));
       if (!setup.editState) emit({ type: "user_message", id: userMessage.id });
+      let heartbeat: ReturnType<typeof setInterval> | undefined;
       try {
         // Complete-output engine: if the provider stops at the output
         // limit or mid code fence, continue the same answer seamlessly
         // instead of handing back a truncated dump.
         let currentStream = stream;
         let round = 0;
+        const startedAt = Date.now();
+        // Heartbeat keeps long free provider rounds from looking like a
+        // dead connection, and the deadline stops continuation rounds
+        // gracefully with partial saved instead of a network error when
+        // the platform limit would kill the stream mid answer.
+        heartbeat = setInterval(() => {
+          try { emit({ type: "heartbeat" }); } catch { /* client gone */ }
+        }, 15_000);
         for (;;) {
           let finishReason: string | null = null;
           for await (const part of currentStream) {
@@ -232,8 +241,11 @@ export async function POST(request: Request) {
             }
           }
           if (abortController.signal.aborted) break;
-          if (round >= env.SAMURA_MAX_CONTINUATION_ROUNDS) break;
           if (!needsContinuation(finishReason, fullText)) break;
+          if (round >= env.SAMURA_MAX_CONTINUATION_ROUNDS || Date.now() - startedAt > 240_000) {
+            outcome = "partial";
+            break;
+          }
           round += 1;
           emit({ type: "continuation", round });
           currentStream = await ai.client.chat.completions.create({
@@ -248,6 +260,7 @@ export async function POST(request: Request) {
       } catch {
         outcome = abortController.signal.aborted ? "cancelled" : "failed";
       } finally {
+        if (heartbeat) clearInterval(heartbeat);
         const responseSaved = await withUserTransaction(user.id, async (tx) => {
           let saved = false;
           let savedUserMessageId: string | undefined;
