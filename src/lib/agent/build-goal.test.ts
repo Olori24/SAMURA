@@ -127,3 +127,26 @@ describe("verifier entrypoint and README gap", () => {
     expect(result.problems.join(" ")).toContain("no README");
   });
 });
+
+describe("verifier module README instruction", () => {
+  it("fails open index.html directly when browser modules are delivered", () => {
+    const answer = [
+      "```html:index.html",
+      '<script type="module" src="app.js"></script><main>App</main>',
+      "```",
+      "```js:app.js",
+      "import { rows } from './data.js'; console.log(rows);",
+      "```",
+      "```js:data.js",
+      "export const rows = [];",
+      "```",
+      "```md:README.md",
+      "# App. Open index.html in your browser. Test by checking the page.",
+      "```",
+    ].join("\n");
+    const result = verifyAnswer({ answer, evidence: [], sources: [], failedTools: [], requireFiles: true });
+    expect(result.ok).toBe(false);
+    expect(result.problems.join(" ")).toContain("local server");
+    expect(result.problems.join(" ")).toContain("python3 -m http.server 8000");
+  });
+});

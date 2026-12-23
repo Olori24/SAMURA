@@ -53,7 +53,8 @@ export function needsContinuation(
   const files = extractCodeFiles(text);
   const declared = files.filter((file) => file.complete && file.declared);
   return declared.length > 0 &&
-    (missingPromisedFiles(text, files).length > 0 || missingReferencedFiles(text, files).length > 0);
+    (missingPromisedFiles(text, files).length > 0 || missingReferencedFiles(text, files).length > 0 ||
+      readmeNeedsLocalServer(files));
 }
 
 /**
@@ -65,8 +66,12 @@ export function needsContinuation(
  * (23 Dec 2026 rerun: data.js truncated, app.js and README.md lost).
  */
 export function nextMissingFile(partial: string, missingOverride?: string[]): string | null {
-  const truncated = extractCodeFiles(partial).find((file) => !file.complete && file.declared);
+  const files = extractCodeFiles(partial);
+  const truncated = files.find((file) => !file.complete && file.declared);
   if (truncated) return truncated.path;
+  if (readmeNeedsLocalServer(files)) {
+    return files.find((file) => /(?:^|\/)README(?:\.[a-z]+)?$/i.test(file.path))?.path ?? "README.md";
+  }
   const missing = [...(missingOverride ?? [...missingPromisedFiles(partial), ...missingReferencedFiles(partial)])]
     .filter((path, index, all) => all.indexOf(path) === index);
   return missing[0] ?? null;
@@ -76,14 +81,21 @@ export function nextMissingFile(partial: string, missingOverride?: string[]): st
 export function continuationMessages(partial: string, missingOverride?: string[]) {
   const truncated = extractCodeFiles(partial).find((file) => !file.complete && file.declared);
   const next = nextMissingFile(partial, missingOverride);
-  const instruction = truncated
+  const files = extractCodeFiles(partial);
+  const readmeCorrection = Boolean(next && /(?:^|\/)README(?:\.[a-z]+)?$/i.test(next) && readmeNeedsLocalServer(files));
+  const readmeModuleRule = next && /(?:^|\/)README(?:\.[a-z]+)?$/i.test(next) && usesBrowserModules(files)
+    ? " This build uses browser ES modules, so the README run instruction must start a local server, for example python3 -m http.server 8000, then open http://localhost:8000. Never tell the user to open index.html directly or use a file:// URL, because module imports fail there."
+    : "";
+  const instruction = readmeCorrection
+    ? "Continue exactly where you stopped. Redeliver ONLY the corrected file " + next + " complete in its own code fence labelled with its exact path, close the fence, then stop." + readmeModuleRule + " Do not repeat any other file, do not restate the manifest, and do not add a preamble or reasoning. Never write that you will continue with the next chunk."
+    : truncated
     ? "Continue exactly where you stopped, mid file. Finish ONLY the truncated file " +
       truncated.path +
       " now: output the remaining content of that same file from the exact stopping point, then close its code fence and stop. Do not restart the file, Do not repeat anything already written, do not start any other file, and do not add a preamble or reasoning. You will be asked again for the next missing file. Never write that you will continue with the next chunk."
     : next
       ? "Continue exactly where you stopped. Deliver ONLY this one missing file now: " +
         next +
-        ". Output it complete in its own code fence labelled with its exact path, close the fence, then stop. Do not deliver any other file in this step, Do not repeat anything already written, do not restate the manifest, and do not add a preamble or reasoning. You will be asked again for the next missing file, and after the last one for exact install, run and test instructions. Never write that you will continue with the next chunk."
+        ". Output it complete in its own code fence labelled with its exact path, close the fence, then stop." + readmeModuleRule + " Do not deliver any other file in this step, Do not repeat anything already written, do not restate the manifest, and do not add a preamble or reasoning. You will be asked again for the next missing file, and after the last one for exact install, run and test instructions. Never write that you will continue with the next chunk."
       : "Continue exactly where you stopped, in one small chunk of at most about 900 tokens of real content. Do not repeat anything already written, do not restart the file, and do not add a preamble or reasoning. Stop after the chunk even mid file: you will be asked to continue again until every file is complete, close every code fence, and the run and test instructions are finished. Never write that you will continue with the next chunk.";
   return [
     { role: "assistant" as const, content: partial },
@@ -125,12 +137,14 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
   let language = "";
   let declaredPath = "";
   let buffer: string[] = [];
+  let fenceIsManifest = false;
+  let recentProse: string[] = [];
 
   const flush = (complete: boolean) => {
     const content = buffer.join("\n").replace(/\n$/, "");
     // A file tree manifest is a promise, not a delivered file. Counting
     // it made a 3 file delivery look like 4 files in run 3168f93b.
-    if (content.trim() && (declaredPath || !isFileTree(content))) {
+    if (content.trim() && !fenceIsManifest && (declaredPath || !isFileTree(content))) {
       files.push({
         path: safePath(declaredPath, language, files.length),
         language: language || "text",
@@ -142,6 +156,7 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
     buffer = [];
     language = "";
     declaredPath = "";
+    fenceIsManifest = false;
   };
 
   for (const line of lines) {
@@ -157,6 +172,13 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
         language = info;
         declaredPath = "";
       }
+      // A fence introduced as the manifest, file list or project
+      // structure is a promise, never a delivered file, whatever
+      // format the model chose inside it. Counting it turned an
+      // exact five file delivery into six files including file-1.txt.
+      fenceIsManifest = !declaredPath &&
+        /\b(file manifest|manifest|files included|file list|project structure|folder structure)\b/i.test(recentProse.join("\n"));
+      recentProse = [];
       continue;
     }
     if (match && inFence) {
@@ -165,16 +187,29 @@ export function extractCodeFiles(markdown: string): CodeFile[] {
       continue;
     }
     if (inFence) buffer.push(line);
+    else if (line.trim()) recentProse = [...recentProse.slice(-2), line.trim()];
   }
   if (inFence) flush(false);
-  // A restarted file replaces its truncated earlier copy: the panel
-  // must show one complete file per path, never a fragment plus a
-  // duplicate (23 Dec 2026 rerun showed 3 files including file-1.txt).
-  // Only a truncated copy is replaced by its complete restart.
-  // Duplicate complete files stay visible so the verifier fails them.
-  return files.filter((file, index) =>
-    file.complete || !files.some((later, laterIndex) =>
-      laterIndex > index && later.path === file.path && later.complete));
+  // The manifest is a contract, not a sixth file. Drop any unlabelled
+  // fence whose content is mostly the delivered file paths, even when
+  // each path carries a description the tree check did not recognise.
+  const declaredPaths = new Set(files.filter((f) => f.declared).map((f) => f.path));
+  const declaredNames = new Set([...declaredPaths].map((path) => path.split("/").pop()));
+  const withoutManifest = files.filter((file) => {
+    if (file.declared) return true;
+    const tokens = [...file.content.matchAll(/(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+/g)].map((m) => m[0]);
+    if (tokens.length < 3) return true;
+    const matched = tokens.filter((token) => declaredPaths.has(token) || declaredNames.has(token.split("/").pop()));
+    return matched.length < 3 || matched.length / tokens.length < 0.8;
+  });
+  // A restarted truncated file, or a corrected README, replaces its
+  // earlier copy: the panel must show one file per path, never a
+  // fragment or stale README plus its correction. Other duplicate
+  // complete files stay visible so the verifier fails them.
+  return withoutManifest.filter((file, index) =>
+    !withoutManifest.some((later, laterIndex) =>
+      laterIndex > index && later.path === file.path && later.complete && file.declared &&
+      (!file.complete || /(?:^|\/)README(?:\.[a-z]+)?$/i.test(file.path))));
 }
 
 
@@ -183,10 +218,53 @@ export function isFileTree(content: string): boolean {
   const lines = content.split("\n").map((line) => line.trim()).filter(Boolean);
   const branches = lines.filter((line) => /(?:├──|└──)/.test(line));
   if (branches.length >= 2) return true;
-  // Plain manifest: most lines are bare file paths, no code punctuation.
-  const pathLines = lines.filter((line) =>
-    /^(?:[-*]\s*)?`?(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+`?$/.test(line));
-  return lines.length >= 2 && pathLines.length >= 2 && pathLines.length / lines.length >= 0.8;
+  // Plain or described manifest: most lines start with a file path,
+  // optionally numbered, bulleted, in a tree, or followed by a
+  // separator and a short description. A heading line is allowed.
+  const manifestLines = lines.filter((line) => {
+    const cleaned = line
+      .replace(/^[│|\s]*(?:├──|└──)\s*/, "")
+      .replace(/^(?:[-*]|\d+[.)])\s+/, "")
+      .replace(/^`|`$/g, "");
+    return /^(?:[\w.-]+\/)*[\w.-]+\.[A-Za-z0-9]+`?(?:\s*(?:[-:–—]|\|)\s*.*)?$/.test(cleaned) ||
+      /^[\w.-]+\/$/.test(cleaned);
+  });
+  const heading = lines.some((line) => /\b(file manifest|manifest|files included|file list|project structure)\b/i.test(line));
+  return manifestLines.length >= 2 &&
+    (manifestLines.length / lines.length >= 0.6 || (heading && manifestLines.length >= 3));
+}
+
+/** Declared paths delivered complete more than once in the raw answer. */
+export function duplicateDeclaredPaths(markdown: string): string[] {
+  const counts = new Map<string, number>();
+  for (const match of markdown.matchAll(/^```[^\s`:]*:([^\s`]+)\s*$/gm)) {
+    const path = match[1];
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
+  return [...counts.entries()].filter(([, count]) => count > 1).map(([path]) => path);
+}
+
+/** True when delivered browser code loads ES modules. */
+export function usesBrowserModules(files: readonly CodeFile[]): boolean {
+  return files.some((file) => file.complete && file.declared && (
+    (/\.html?$/i.test(file.path) && /<script[^>]+type\s*=\s*["']module["']/i.test(file.content)) ||
+    (/\.[cm]?js$/i.test(file.path) && /^\s*(?:import\s|export\s)/m.test(file.content))
+  ));
+}
+
+const LOCAL_SERVER = /\b(?:python3?\s+-m\s+http\.server|npx\s+(?:serve|http-server|live-server)|php\s+-S|npm\s+(?:run\s+)?(?:dev|start|serve)|pnpm\s+(?:dev|start|serve)|yarn\s+(?:dev|start|serve)|bun\s+(?:run\s+)?(?:dev|start|serve))\b/i;
+
+/**
+ * Browser ES modules cannot be opened from file:// in mainstream
+ * browsers: imports are blocked. A README that only says open
+ * index.html is an unreliable run instruction, so delivery is not
+ * complete until it starts a local server instead.
+ */
+export function readmeNeedsLocalServer(files: readonly CodeFile[]): boolean {
+  if (!usesBrowserModules(files)) return false;
+  const readme = files.find((file) => file.complete && file.declared &&
+    /(?:^|\/)README(?:\.[a-z]+)?$/i.test(file.path));
+  return Boolean(readme && !LOCAL_SERVER.test(readme.content));
 }
 
 function cleanPromisedPath(raw: string): string {
