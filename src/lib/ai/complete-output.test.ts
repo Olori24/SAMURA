@@ -199,3 +199,63 @@ describe("chunked one file delivery, 23 Dec 2026 rerun regression", () => {
     expect(data[0].complete).toBe(true);
   });
 });
+
+describe("remaining defects, manifest sixth file and module README", () => {
+  const five = [
+    "**File manifest**",
+    "```text",
+    "1. index.html - page shell",
+    "2. styles.css - styling",
+    "3. data.js - records",
+    "4. app.js - behaviour",
+    "5. README.md - instructions",
+    "```",
+    "```html:index.html",
+    '<script type="module" src="app.js"></script>',
+    "```",
+    "```css:styles.css",
+    "body { margin: 0; }",
+    "```",
+    "```js:data.js",
+    "export const rows = [];",
+    "```",
+    "```js:app.js",
+    "import { rows } from './data.js'; console.log(rows);",
+    "```",
+    "```md:README.md",
+    "# App. Open index.html in your browser.",
+    "```",
+  ].join("\n");
+
+  it("excludes a described manifest fence, exactly five files remain", () => {
+    expect(extractCodeFiles(five).map((file) => file.path)).toEqual([
+      "index.html", "styles.css", "data.js", "app.js", "README.md",
+    ]);
+  });
+
+  it("excludes any fence introduced as the manifest", () => {
+    const answer = "File manifest:\n```\nThese are the files for the build\nindex.html and friends\n```\n```html:index.html\n<p>Hi</p>\n```";
+    expect(extractCodeFiles(answer).map((file) => file.path)).toEqual(["index.html"]);
+  });
+
+  it("continues for a corrected README when modules have no local server", async () => {
+    const { nextMissingFile, readmeNeedsLocalServer } = await import("./complete-output");
+    expect(readmeNeedsLocalServer(extractCodeFiles(five))).toBe(true);
+    expect(needsContinuation("stop", five)).toBe(true);
+    expect(nextMissingFile(five)).toBe("README.md");
+    const messages = continuationMessages(five);
+    expect(messages[1].content).toContain("Redeliver ONLY the corrected file README.md");
+    expect(messages[1].content).toContain("python3 -m http.server 8000");
+    expect(messages[1].content).toContain("Never tell the user to open index.html directly");
+  });
+
+  it("accepts a local server README and the correction replaces the stale one", async () => {
+    const { readmeNeedsLocalServer } = await import("./complete-output");
+    const corrected = five + "\n```md:README.md\n# App. Run: python3 -m http.server 8000 then open http://localhost:8000\n```";
+    const files = extractCodeFiles(corrected);
+    expect(files).toHaveLength(5);
+    expect(files.filter((file) => file.path === "README.md")).toHaveLength(1);
+    expect(readmeNeedsLocalServer(files)).toBe(false);
+    expect(needsContinuation("stop", corrected)).toBe(false);
+  });
+});
