@@ -3,13 +3,13 @@ import { and, asc, desc, eq, gt, inArray, lt, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { withUserTransaction } from "@/db/user-transaction";
-import { conversations, memories, messages, projects, usageRecords } from "@/db/schema";
+import { accounts, conversations, memories, messages, projects, usageRecords } from "@/db/schema";
 import { getSession } from "@/lib/session";
 import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
-import { createAIClient } from "@/lib/ai/provider";
+import { createAIClient, createAIClients } from "@/lib/ai/provider";
 import { linkAbortSignal } from "@/lib/abort-signal";
 import { buildProviderMessages } from "@/lib/ai/provider-messages";
 import { continuationMessages, needsContinuation } from "@/lib/ai/complete-output";
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const body = await parseBoundedJson(request, 20_000);
+  const body = await parseBoundedJson(request, 210_000);
   if (!body.ok) return NextResponse.json(
-    { error: body.tooLarge ? "Request is too large." : "Invalid JSON request body." },
+    { error: body.tooLarge ? "That message is too long. The limit is 48,000 characters. Shorten it and try again." : "Invalid JSON request body." },
     { status: body.tooLarge ? 413 : 400 },
   );
   const parsed = requestSchema.safeParse(body.value);
@@ -168,25 +168,43 @@ export async function POST(request: Request) {
       .orderBy(desc(memories.updatedAt)).limit(20);
     const savedProjects = await tx.select({ name: projects.name }).from(projects)
       .where(eq(projects.userId, user.id)).orderBy(desc(projects.updatedAt)).limit(20);
-    return { memories: savedMemories.map((item) => item.content), projects: savedProjects.map((item) => item.name) };
-  }).catch(() => ({ memories: [] as string[], projects: [] as string[] }));
+    const connectorRows = await tx.select({ providerId: accounts.providerId }).from(accounts)
+      .where(eq(accounts.userId, user.id));
+    const known: Record<string, string> = { github: "GitHub", "samura-github": "GitHub", "samura-vercel": "Vercel", "samura-google-drive": "Google Drive", "samura-slack": "Slack" };
+    const connected = [...new Set(connectorRows.map((row) => known[row.providerId]).filter(Boolean))];
+    const notConnected = ["GitHub", "Vercel", "Google Drive", "Slack"].filter((name) => !connected.includes(name));
+    return { memories: savedMemories.map((item) => item.content), projects: savedProjects.map((item) => item.name), connectors: { connected, notConnected } };
+  }).catch(() => ({ memories: [] as string[], projects: [] as string[], connectors: undefined }));
   const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 96_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext });
 
   const abortController = new AbortController();
   const unlinkRequestAbort = linkAbortSignal(request.signal, abortController);
-  let stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>;
-  try {
-    stream = await ai.client.chat.completions.create({
-      model: ai.model,
-      messages: providerMessages,
-      stream: true,
-      ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
-      // Chunked delivery: cap each code round so one file can finish
-      // and close its fence; continuation rounds fetch missing files
-      // one at a time instead of one long truncating output.
-      max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
-    }, { signal: abortController.signal });
-  } catch (error) {
+  const requestStartedAt = Date.now();
+  // Fallback chain: chat previously used only the first configured
+  // provider, so one slow or failing provider made chat feel broken
+  // even when another configured provider was healthy.
+  let candidates: ReturnType<typeof createAIClients>;
+  try { candidates = createAIClients(env); } catch { candidates = [ai]; }
+  let lastError: unknown = null;
+  let opened: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk> | null = null;
+  for (const candidate of candidates) {
+    try {
+      opened = await candidate.client.chat.completions.create({
+        model: candidate.model,
+        messages: providerMessages,
+        stream: true,
+        ...(candidate.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
+        max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
+      }, { signal: abortController.signal });
+      ai = candidate;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (abortController.signal.aborted) break;
+    }
+  }
+  if (!opened) {
+    const error = lastError;
     unlinkRequestAbort();
     const message = error instanceof OpenAI.APIError && error.status === 429
       ? "The AI provider is busy or the configured quota is exhausted. Please try again later."
@@ -203,15 +221,18 @@ export async function POST(request: Request) {
     }).catch(() => undefined);
     return NextResponse.json({ error: message, persisted: !setup.editState }, { status: error instanceof OpenAI.APIError && error.status === 429 ? 429 : 502 });
   }
+  const stream = opened;
 
   const encoder = new TextEncoder();
   let fullText = "";
+  let firstTokenMs: number | null = null;
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
   const responseStream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let outcome = "complete";
       const emit = (payload: Record<string, unknown>) => controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\n\n"));
+      emit({ type: "meta", provider: ai.provider, model: ai.model, elapsedMs: Date.now() - requestStartedAt });
       if (!setup.editState) emit({ type: "user_message", id: userMessage.id });
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       try {
@@ -226,7 +247,7 @@ export async function POST(request: Request) {
         // gracefully with partial saved instead of a network error when
         // the platform limit would kill the stream mid answer.
         heartbeat = setInterval(() => {
-          try { emit({ type: "heartbeat" }); } catch { /* client gone */ }
+          try { emit({ type: "heartbeat", elapsedMs: Date.now() - requestStartedAt }); } catch { /* client gone */ }
         }, 15_000);
         for (;;) {
           let finishReason: string | null = null;
@@ -236,6 +257,7 @@ export async function POST(request: Request) {
             if (choice?.finish_reason) finishReason = choice.finish_reason;
             const text = choice?.delta?.content;
             if (typeof text === "string" && text.length) {
+              if (firstTokenMs === null) firstTokenMs = Date.now() - requestStartedAt;
               fullText += text;
               emit({ type: "delta", text });
             }
@@ -336,7 +358,7 @@ export async function POST(request: Request) {
         try {
           if (responseUnsaved) emit({ type: "done", status: "unsaved" });
           else if (outcome === "failed") emit({ type: "error", message: setup.editState ? "The edit failed. Your previous messages were preserved." : "Generation stopped unexpectedly. Refresh the conversation to see any saved partial response." });
-          else emit({ type: "done", status: outcome });
+          else emit({ type: "done", status: outcome, elapsedMs: Date.now() - requestStartedAt, firstTokenMs });
           controller.close();
         } catch { /* client cancelled the stream */ }
       }

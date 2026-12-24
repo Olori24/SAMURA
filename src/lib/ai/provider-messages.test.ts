@@ -49,3 +49,10 @@ describe("owner profile", () => {
     expect(content).toContain("NSOS Technology");
   });
 });
+describe("live connector grounding", () => {
+  it("injects connected state and forbids reconnect advice", () => {
+    const content = buildProviderMessages("chat", [], 24_000, { connectors: { connected: ["GitHub", "Vercel"], notConnected: ["Slack"] } })[0].content;
+    expect(content).toContain("connected: GitHub, Vercel");
+    expect(content).toContain("Never tell the user to connect an account listed as connected");
+  });
+});
