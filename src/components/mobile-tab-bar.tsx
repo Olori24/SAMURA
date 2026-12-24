@@ -28,7 +28,7 @@ export default function MobileTabBar() {
     document.addEventListener("focusout", onFocusOut);
     return () => { document.removeEventListener("focusin", onFocusIn); document.removeEventListener("focusout", onFocusOut); };
   }, []);
-  if (!pathname.startsWith("/chat") && !pathname.startsWith("/studio")) return null;
+  if (!pathname.startsWith("/studio")) return null; // Chat keeps current main tab bar, no duplicate.
   return (
     <nav aria-label="SAMURA main" data-hidden={keyboardOpen || undefined} className="samura-tabbar">
       {tabs.map(({ href, label, icon: Icon, match }) => {
