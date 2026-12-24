@@ -52,3 +52,22 @@ describe("clerk auth panel fallback", () => {
     expect(page).not.toContain("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
   });
 });
+
+describe("google sso start", () => {
+  it("surfaces Clerk v7 sso errors instead of staying busy", async () => {
+    const { readFileSync } = await import("node:fs");
+    const panel = readFileSync(new URL("../components/clerk-auth-panel.tsx", import.meta.url), "utf8");
+    expect(panel).toContain("result.error");
+    expect(panel).toContain("describeClerkError(result.error)");
+    expect(panel).toContain("GOOGLE_START_TIMEOUT_MS");
+    expect(panel).toContain("redirectCallbackUrl: `${origin}/sso-callback`");
+    expect(panel).toContain("did not redirect");
+  });
+  it("uses the Clerk v7 HandleSSOCallback on the callback route", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync(new URL("../app/sso-callback/page.tsx", import.meta.url), "utf8");
+    expect(page).toContain("HandleSSOCallback");
+    expect(page).not.toContain("AuthenticateWithRedirectCallback signInFallbackRedirectUrl");
+    expect(page).toContain("navigateToApp");
+  });
+});

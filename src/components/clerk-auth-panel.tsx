@@ -13,6 +13,23 @@ import { ClerkLoaded, ClerkLoading, SignIn, SignUp, useSignIn } from "@clerk/nex
 // server-rendered HTML, enables when Clerk is ready, and after an honest
 // timeout shows a retry plus the production sign-in link.
 const CLERK_LOAD_TIMEOUT_MS = 8000;
+// Clerk v7 sso() resolves { error } instead of throwing, and a blocked
+// Protect/Turnstile challenge or a rejected preview origin can leave the
+// promise pending with no navigation. Bound the wait and surface the error
+// instead of sitting on "Opening Google..." forever.
+const GOOGLE_START_TIMEOUT_MS = 12000;
+
+function describeClerkError(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  const record = error as Record<string, unknown>;
+  const nested = Array.isArray(record.errors) ? record.errors[0] : undefined;
+  const source = (nested && typeof nested === "object" ? nested : record) as Record<string, unknown>;
+  const message = [source.longMessage, source.long_message, source.message]
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const code = typeof source.code === "string" && source.code ? source.code : "";
+  if (message && code) return `${message} (${code})`;
+  return message ?? code;
+}
 
 function GoogleButton() {
   const { signIn, fetchStatus } = useSignIn();
@@ -28,17 +45,43 @@ function GoogleButton() {
   }, [ready]);
 
   async function continueWithGoogle() {
-    if (!signIn) return;
+    if (!signIn || busy) return;
     setBusy(true); setError("");
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await signIn.sso({
-        strategy: "oauth_google",
-        redirectUrl: "/chat",
-        redirectCallbackUrl: "/sso-callback",
-      });
-    } catch {
+      const origin = window.location.origin;
+      const result = await Promise.race([
+        signIn.sso({
+          strategy: "oauth_google",
+          redirectUrl: `${origin}/chat`,
+          redirectCallbackUrl: `${origin}/sso-callback`,
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Google sign-in did not redirect. Clerk may not have authorised this preview domain yet, or a security challenge was blocked. Try the embedded sign-in below, retry, or open production sign in.")),
+            GOOGLE_START_TIMEOUT_MS,
+          );
+        }),
+      ]);
+      if (result.error) {
+        if (timer) clearTimeout(timer);
+        setBusy(false);
+        const detail = describeClerkError(result.error);
+        setError(detail ? `Google sign-in could not start: ${detail}` : "Google sign-in could not start. Please try again.");
+        return;
+      }
+      // No error means Clerk is navigating to Google. If navigation is
+      // blocked after the promise resolves, do not leave the button busy.
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setBusy(false);
+        setError("Google sign-in did not redirect. Try the embedded sign-in below, retry, or open production sign in.");
+      }, GOOGLE_START_TIMEOUT_MS);
+    } catch (caught) {
+      if (timer) clearTimeout(timer);
       setBusy(false);
-      setError("Google sign-in could not start. Please try again.");
+      const detail = describeClerkError(caught) || (caught instanceof Error ? caught.message : "");
+      setError(detail || "Google sign-in could not start. Please try again.");
     }
   }
   return (
@@ -65,7 +108,12 @@ function GoogleButton() {
           </p>
         </div>
       )}
-      {error && <p role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-center text-sm text-red-200">{error}</p>}
+      {error && (
+        <div role="alert" className="mt-3 rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-center text-sm leading-6 text-red-200">
+          <p>{error}</p>
+          <p className="mt-2"><a href="https://samura-ai.vercel.app/login" className="font-semibold underline">Open production sign in</a></p>
+        </div>
+      )}
     </div>
   );
 }
