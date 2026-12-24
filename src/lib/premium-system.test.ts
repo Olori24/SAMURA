@@ -9,6 +9,7 @@ const worker = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf
 const memorial = readFileSync(new URL("../app/memorial/page.tsx", import.meta.url), "utf8");
 const currencyNote = readFileSync(new URL("../components/currency-note.tsx", import.meta.url), "utf8");
 const chatSource = chat;
+const loading = readFileSync(new URL("../components/samura-loading.tsx", import.meta.url), "utf8");
 const loginSource = login;
 
 describe("SAMURA premium system", () => {
@@ -38,8 +39,8 @@ describe("SAMURA premium system", () => {
   });
 
   it("loaders are accessible and motion respects user preferences", () => {
-    expect(chat).toContain('aria-busy="true"');
-    expect(chat).toContain('role="status"');
+    expect(loading).toContain('aria-busy="true"');
+    expect(loading).toContain('role="status"');
     expect(css).toContain(".samura-skeleton");
     expect(css).toContain("prefers-reduced-motion:reduce");
     expect(css).toContain("forced-colors:active");

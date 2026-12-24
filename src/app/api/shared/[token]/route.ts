@@ -4,12 +4,17 @@ import { conversations, conversationShares, messages } from "@/db/schema";
 import { getDb } from "@/db";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { hashShareToken } from "@/lib/workspace-features";
+import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 export const runtime = "nodejs";
-export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ token: string }> }) {
   if (!isRuntimeConfigured()) return NextResponse.json({ error: "Share service is not configured." }, { status: 503 });
   const { token } = await context.params;
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) return NextResponse.json({ error: "Shared conversation not found." }, { status: 404 });
   const tokenHash = hashShareToken(token);
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rate = await checkDistributedRateLimit("shared:" + ip, 60, 60_000);
+  if (rate.unavailable) return NextResponse.json({ error: "Shared conversation is temporarily unavailable." }, { status: 503 });
+  if (!rate.allowed) return NextResponse.json({ error: "Too many requests. Try again shortly." }, { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds), "Cache-Control": "no-store" } });
   try {
     const result = await getDb().transaction(async (tx) => {
       if (process.env.SAMURA_RLS_ENABLED === "true") await tx.execute(sql`SET LOCAL ROLE samura_runtime`);

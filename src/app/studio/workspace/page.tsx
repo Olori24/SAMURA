@@ -17,6 +17,7 @@ export default function WorkspacePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState("");
     const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -33,12 +34,12 @@ export default function WorkspacePage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- initial account data load
   useEffect(() => { if (session?.user) void load(); }, [session, load]);
   async function create(key: string, endpoint: string, field: string) {
-    const value = (inputs[key] || "").trim(); if (!value) { setError("Type something first, then tap Add."); setNotice(""); return; }
+    const value = (inputs[key] || "").trim(); if (!value) { setError("Type something first, then tap Add."); setNotice(""); return; } if (saving) return; setSaving(key);
     const payload: Record<string, unknown> = key === "scheduledTasks" ? { title: value, prompt: value, intervalMinutes: 1440 } : { [field]: value };
     const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const p = await r.json().catch(() => ({})) as { error?: string };
-    if (!r.ok) { setError(p.error || "Could not create."); return; }
-    setInputs({ ...inputs, [key]: "" }); setNotice("Saved."); void load();
+    if (!r.ok) { setError(p.error || "Could not create."); setSaving(""); return; }
+    setInputs({ ...inputs, [key]: "" }); setNotice("Saved."); setSaving(""); void load();
   }
   async function remove(endpoint: string, id: string) {
     if (!window.confirm("Delete this item permanently?")) return;
@@ -57,8 +58,8 @@ export default function WorkspacePage() {
       {sections.map(s => { const Icon = s.icon; return <section key={s.key} className="rounded-3xl border border-white/10 bg-white/[0.035] p-6">
         <div className="mb-3 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 text-teal-200"><Icon size={19}/></span><h2 className="text-xl font-semibold">{s.title}</h2></div>
         <p className="mb-4 text-sm leading-6 text-slate-400">{s.note}</p>
-        <form className="mb-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void create(s.key, s.endpoint, s.field); }}><input aria-label={s.placeholder} value={inputs[s.key] || ""} onChange={e => setInputs({ ...inputs, [s.key]: e.target.value })} placeholder={s.placeholder} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-slate-500"/><button type="submit" className="min-h-11 rounded-xl bg-teal-300 px-4 py-2 text-sm font-semibold text-slate-950 active:scale-[0.98]">Add</button></form>
-        <ul className="space-y-2">{(data[s.key] ?? []).map(row => <li key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-3 py-2 text-sm"><span className="min-w-0 truncate">{row.name || row.title || row.content}{row.nextRunAt ? <span className="block text-xs text-slate-500">Next: {new Date(row.nextRunAt).toLocaleString()}</span> : null}</span><button aria-label="Delete" onClick={() => void remove(s.endpoint, row.id)} className="text-slate-400 hover:text-red-200"><Trash2 size={16}/></button></li>)}{loading && <li className="text-sm text-slate-400">Loading...</li>}{!loading && (data[s.key] ?? []).length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add one above.</li>}</ul>
+        <form className="mb-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); void create(s.key, s.endpoint, s.field); }}><input aria-label={s.placeholder} value={inputs[s.key] || ""} onChange={e => setInputs({ ...inputs, [s.key]: e.target.value })} placeholder={s.placeholder} className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-slate-500"/><button type="submit" disabled={saving === s.key} aria-busy={saving === s.key} className="samura-press min-h-11 min-w-20 rounded-xl bg-teal-300 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60">{saving === s.key ? "Saving…" : "Add"}</button></form>
+        <ul className="space-y-2">{(data[s.key] ?? []).map(row => <li key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-3 py-2 text-sm"><span className="min-w-0 truncate">{row.name || row.title || row.content}{row.nextRunAt ? <span className="block text-xs text-slate-500">Next: {new Date(row.nextRunAt).toLocaleString()}</span> : null}</span><button aria-label={"Delete " + (row.name || row.title || row.content || "item")} className="grid min-h-11 min-w-11 place-items-center text-slate-400 hover:text-red-200" onClick={() => void remove(s.endpoint, row.id)}><Trash2 size={16}/></button></li>)}{loading && <li className="text-sm text-slate-400">Loading...</li>}{!loading && (data[s.key] ?? []).length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add one above.</li>}</ul>
       </section>; })}
     </div>
     <section className="mt-4 rounded-3xl border border-white/10 bg-white/[0.035] p-6"><h2 className="text-xl font-semibold">Your data</h2><p className="mt-2 text-sm leading-6 text-slate-400">Download a full JSON export of your account data. Account deletion is available through the API with an explicit confirmation phrase.</p><a href="/api/account/export" className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm hover:border-teal-200/30"><Download size={16}/> Export my data</a></section>
