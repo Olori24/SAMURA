@@ -31,3 +31,24 @@ describe("clerk CSP hosts", () => {
     ]) expect(proxy).toContain(host);
   });
 });
+
+describe("clerk auth panel fallback", () => {
+  it("renders the Google button outside ClerkLoaded with a timeout fallback", async () => {
+    const { readFileSync } = await import("node:fs");
+    const panel = readFileSync(new URL("../components/clerk-auth-panel.tsx", import.meta.url), "utf8");
+    const buttonIndex = panel.indexOf("<GoogleButton />");
+    const loadedIndex = panel.lastIndexOf("<ClerkLoaded>");
+    expect(buttonIndex).toBeGreaterThan(-1);
+    expect(loadedIndex).toBeGreaterThan(buttonIndex);
+    expect(panel).toContain("Continue with Google");
+    expect(panel).toContain("CLERK_LOAD_TIMEOUT_MS");
+    expect(panel).toContain("Open production sign in");
+    expect(panel).toContain("Retry");
+  });
+  it("decides Clerk on the server with the both-keys check", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = readFileSync(new URL("../app/login/page.tsx", import.meta.url), "utf8");
+    expect(page).toContain("isClerkConfigured()");
+    expect(page).not.toContain("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY");
+  });
+});

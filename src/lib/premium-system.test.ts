@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const landing = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
 const chat = readFileSync(new URL("../app/chat/page.tsx", import.meta.url), "utf8");
-const login = readFileSync(new URL("../app/login/page.tsx", import.meta.url), "utf8");
+const login = readFileSync(new URL("../app/login/login-client.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
 const memorial = readFileSync(new URL("../app/memorial/page.tsx", import.meta.url), "utf8");
