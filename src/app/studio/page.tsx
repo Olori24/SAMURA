@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currentCapabilities } from "@/lib/ai/capability-status";
 import { ArrowRight, BookOpen, Bot, Braces, Cable, Terminal, FileSpreadsheet, FileText, GitPullRequest, ImagePlus, ShieldCheck, Sparkles, FolderKanban } from "lucide-react";
 
 const items = [
@@ -7,16 +8,30 @@ const items = [
   { title: "GitHub engineering", eyebrow: "AI PATCH · HUMAN APPROVAL", description: "Inspect an authorized repository, generate a bounded AI patch, review and edit each file, then publish a new branch and draft pull request.", href: "/studio/github-engine", icon: GitPullRequest, action: "Open engineering workspace", ready: true },
   { title: "Documents & files", eyebrow: "ACCOUNT STORAGE · EXPORT", description: "Create, edit, save, reopen, and delete account-owned documents. Track word counts and export Markdown or plain text.", href: "/studio/documents", icon: FileText, action: "Open document workspace", ready: true },
   { title: "File analysis", eyebrow: "TEXT FILES · CITED", description: "Ask questions about text, Markdown, CSV, JSON, logs, and source-code files. SAMURA cites source lines and does not store the uploaded file. PDF and Office extraction are not supported yet.", href: "/studio/file-analysis", icon: FileText, action: "Open file analysis", ready: true },
-  { title: "Image creation", eyebrow: "PROVIDER SETUP REQUIRED", description: "Create original images from text prompts, choose canvas orientation, and download generated results. Requires an administrator-configured image provider key.", href: "/studio/create", icon: ImagePlus, action: "Open image studio", ready: true },
+  { title: "Image creation", capabilityId: "image_generation", eyebrow: "IMAGE STUDIO", description: "Create original images from text prompts, choose canvas orientation, and download generated results.", href: "/studio/create", icon: ImagePlus, action: "Open image studio", ready: true },
   { title: "Connectors & plugins", eyebrow: "PLUGIN WORKSPACE AVAILABLE", description: "Explore the connector catalog, review permissions, and use the GitHub engineering workspace. Drive and Slack still require their own OAuth setup.", href: "/studio/connect", icon: Cable, action: "Open Connect marketplace", ready: true },
   { title: "Capability status", eyebrow: "LIVE CONFIGURATION", description: "See which capabilities are available, need configuration, or are still planned. Status is based on the current server-side registry.", href: "/studio/capabilities", icon: ShieldCheck, action: "View capability status", ready: true },
   { title: "Data analysis", eyebrow: "LOCAL CSV · PRIVATE", description: "Preview CSV data, calculate numeric summaries, and export results. Your file is processed in your browser and is not uploaded by this tool.", href: "/studio/data-analysis", icon: FileSpreadsheet, action: "Open data analysis workspace", ready: true },
-  { title: "Web research", eyebrow: "SEARCH SERVICE SETUP", description: "Search public sources, generate source-linked reports, and display Gemini Search suggestions. Requires an administrator-configured Gemini Search or Tavily path.", href: "/studio/research", icon: BookOpen, action: "Open research workspace", ready: true },
+  { title: "Web research", capabilityId: "web_search", eyebrow: "WEB RESEARCH", description: "Search public sources, generate source-linked reports, and display Gemini Search suggestions.", href: "/studio/research", icon: BookOpen, action: "Open research workspace", ready: true },
   { title: "Terminal", eyebrow: "SANDBOX · API EXPLORER", description: "Run JavaScript in an isolated browser sandbox with no network, explore SAMURA APIs read only, and jump to GitHub, Vercel, MCP and files. Writes and deploys stop for approval.", href: "/studio/terminal", icon: Terminal, action: "Open terminal", ready: true },
   { title: "Workspace", eyebrow: "PROJECTS · MEMORY · ASSISTANTS", description: "Organise work into projects, control what SAMURA remembers, create custom assistants, keep scheduled-task records, and export your data.", href: "/studio/workspace", icon: FolderKanban, action: "Open workspace", ready: true },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default function StudioPage() {
+  // Single source of truth: badges come from the same capability
+  // registry as /studio/capabilities, never hardcoded setup labels.
+  let capabilityStatus = new Map<string, string>();
+  try { capabilityStatus = new Map(currentCapabilities().map((c) => [c.id, c.status])); } catch { /* honest fallback below */ }
+  const eyebrowFor = (item: (typeof items)[number]) => {
+    const id = "capabilityId" in item ? item.capabilityId : undefined;
+    if (!id) return item.eyebrow;
+    const status = capabilityStatus.get(id);
+    if (status === "available") return "AVAILABLE NOW";
+    if (status === "needs_configuration") return "SETUP REQUIRED";
+    return "STATUS UNAVAILABLE";
+  };
   return <main className="samura-studio-shell min-h-dvh px-4 py-8 text-white sm:px-8">
     <div className="mx-auto max-w-6xl">      <nav className="samura-studio-nav" aria-label="Workspace navigation"><Link href="/chat" className="samura-studio-brand"><span className="samura-studio-brand-mark"><Sparkles size={19}/></span><span>SAMURA <span className="text-teal-200">STUDIO</span></span></Link><Link href="/chat">Return to workspace <ArrowRight size={14}/></Link></nav>
       <Link href="/chat" className="inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"><ArrowRight size={16} className="rotate-180"/> Back to chat</Link>
@@ -29,7 +44,7 @@ export default function StudioPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map(item => { const Icon = item.icon; return <Link key={item.title} href={item.href} aria-label={item.action} className="flex min-h-[300px] flex-col rounded-3xl border border-white/10 bg-white/[0.035] p-6 transition hover:border-teal-200/40 hover:bg-white/[0.05] active:scale-[0.99]">
           <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-teal-200"><Icon size={21}/></div>
-          <p className="text-[10px] font-bold tracking-[0.18em] text-teal-200">{item.eyebrow}</p>
+          <p className="text-[10px] font-bold tracking-[0.18em] text-teal-200">{eyebrowFor(item)}</p>
           <h2 className="mt-2 text-xl font-semibold">{item.title}</h2>
           <p className="mt-3 flex-1 text-sm leading-6 text-slate-400">{item.description}</p>
           <span className="mt-6 inline-flex items-center justify-between gap-3 rounded-xl border border-teal-200/25 bg-teal-200/[0.06] px-4 py-3 text-sm font-semibold text-teal-100">{item.action}<ArrowRight size={16}/></span>
