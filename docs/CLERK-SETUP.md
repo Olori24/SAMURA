@@ -18,13 +18,14 @@ conversations, projects, memories and documents.
 3. Under **API Keys**, copy the **Publishable key** (`pk_...`) and the
    **Secret key** (`sk_...`). Never paste the secret key into chat or code.
 4. In Vercel, open the **samura-ai** project, **Settings > Environment
-   Variables**, and add for **Production** (and Preview if wanted):
+   Variables**, and add for **Production and Preview**:
    - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` = the publishable key
    - `CLERK_SECRET_KEY` = the secret key
-5. Redeploy production (or merge the Clerk pull request, which deploys).
+5. Preview deployments need both keys too. Without them a preview silently falls back to email/password with no Google button, which looks like broken login. Add the same two variables with the Preview target (all preview branches, or the exact branch being tested), then redeploy the preview and confirm Continue with Google appears on /login before asking anyone to sign in there.
+6. Redeploy production (or merge the Clerk pull request, which deploys).
    The production build applies migration `0007_clerk_user_link.sql`
    (adds the nullable `clerk_user_id` column) before the new code serves.
-6. Verify: open https://samura-ai.vercel.app/login, sign in with Clerk
+7. Verify: open https://samura-ai.vercel.app/login, sign in with Clerk
    using the same email as the existing SAMURA account, and confirm the
    existing conversations are present. Sign out and back in once.
 
