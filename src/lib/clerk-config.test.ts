@@ -18,3 +18,16 @@ describe("clerk config", () => {
     expect(isClerkConfigured()).toBe(true);
   });
 });
+
+describe("clerk CSP hosts", () => {
+  it("allows Clerk, Protect and Turnstile hosts so SignIn is not an empty iframe", async () => {
+    const { readFileSync } = await import("node:fs");
+    const proxy = readFileSync(new URL("../proxy.ts", import.meta.url), "utf8");
+    for (const host of [
+      "https://*.clerk.accounts.dev",
+      "https://*.protect.clerk.com",
+      "https://challenges.cloudflare.com",
+      "frame-src 'self'",
+    ]) expect(proxy).toContain(host);
+  });
+});
