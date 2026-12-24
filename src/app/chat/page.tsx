@@ -1,10 +1,12 @@
 "use client";
 
+import { ChatSkeleton } from "@/components/samura-loading";
+
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Archive, AudioWaveform, Check, Clipboard, Download, FolderKanban, LayoutGrid, LoaderCircle, LogOut, Menu, MessageSquarePlus, MessagesSquare, Mic, MicOff, MoreHorizontal, Pencil, RotateCw, Search, Send, Square, Sparkles, Trash2, Volume2, Wrench, X } from "lucide-react";
+import { Archive, AudioWaveform, Check, Clipboard, Download, FolderKanban, LayoutGrid, LogOut, Menu, MessageSquarePlus, MessagesSquare, Mic, MicOff, MoreHorizontal, Pencil, RotateCw, Search, Send, Square, Sparkles, Trash2, Volume2, Wrench, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { captureProductEvent, resetProductIdentity } from "@/lib/product-analytics";
@@ -696,7 +698,7 @@ ${message.content}`),
 
   async function signOut() { resetProductIdentity(); stopVoiceInput(); stopReadAloud(); abortRef.current?.abort(); await authClient.signOut(); window.location.assign("/login"); }
 
-  if (isPending || loadingHistory) return <main className="grid min-h-dvh place-items-center px-5 text-slate-400" aria-busy="true"><div className="samura-loading-shell"><p role="status" className="flex items-center gap-3 text-sm"><LoaderCircle className="animate-spin" size={20} aria-hidden="true"/>Opening your SAMURA workspace</p><div className="samura-loading-row" aria-hidden="true"><span className="samura-skeleton samura-loading-avatar"/><span className="samura-loading-lines"><span className="samura-skeleton samura-loading-line"/><span className="samura-skeleton samura-loading-line samura-loading-line-short"/></span></div><div className="samura-loading-row" aria-hidden="true"><span className="samura-skeleton samura-loading-avatar"/><span className="samura-loading-lines"><span className="samura-skeleton samura-loading-line samura-loading-line-short"/><span className="samura-skeleton samura-loading-line"/></span></div></div></main>;
+  if (isPending || loadingHistory) return <ChatSkeleton />;
 
   return <main className="samura-workspace flex h-dvh overflow-hidden">
     {sidebarOpen && <button aria-label="Close navigation overlay" onClick={()=>setSidebarOpen(false)} className="fixed inset-0 z-20 bg-black/60 md:hidden"/>}

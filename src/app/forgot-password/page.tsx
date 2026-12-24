@@ -5,6 +5,8 @@ import Link from "next/link";
 import { AudioWaveform, LoaderCircle, Mail, ShieldCheck } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
+const clerkEnabled = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
@@ -40,7 +42,7 @@ export default function ForgotPasswordPage() {
         <p className="text-xs font-bold uppercase tracking-[0.24em] text-[var(--accent)]">Account recovery</p>
         <h1 className="mt-3 font-[family-name:var(--font-space)] text-3xl">Forgot your password?</h1>
         {!submitted ? <>
-          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Enter the email address associated with your account. If an account matches, we’ll send a secure reset link.</p>
+          <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Enter the email address associated with your account. If an account matches, we’ll send a secure reset link.</p>{clerkEnabled && <p role="note" className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/10 p-3 text-sm leading-6 text-emerald-100">Signed up with Google? You do not have a SAMURA password to reset. <Link href="/login" className="font-semibold underline">Continue with Google on the sign-in page</Link>.</p>}
           <form onSubmit={submit} className="mt-7 space-y-4">
             <label className="block text-sm text-slate-300">Email address<input required type="email" autoComplete="email" value={email} onChange={event=>setEmail(event.target.value)} maxLength={254} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-[var(--accent)]" /></label>
             {error && <p role="alert" className="rounded-xl border border-red-400/20 bg-red-400/10 p-3 text-sm text-red-200">{error}</p>}

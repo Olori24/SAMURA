@@ -812,3 +812,20 @@ body:has(.samura-memorial) .samura-pwa{display:none}
 @media (prefers-reduced-motion:reduce){
   .samura-currency-note-frame:hover{transform:rotate(-.4deg)}
 }
+
+/* Skills layer resolved 2026-12-24: studio tab bar, loaders, micro animations.
+   Chat keeps current main 5-tab bar. Transform/opacity only. */
+@media (max-width:767px){
+  .samura-tabbar[data-hidden="true"]{display:none}
+  .samura-tab{flex:1}
+  .samura-tab[data-active="true"]{background:rgba(168,240,208,.14);color:var(--accent)}
+  .samura-tab-dot{width:4px;height:4px;border-radius:999px;background:transparent}
+  .samura-tab[data-active="true"] .samura-tab-dot{background:var(--accent)}
+  .samura-studio-shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .samura-topbar button,.samura-topbar a,.samura-composer-actions button{min-height:44px;min-width:44px}
+}
+.samura-press{transition:transform .12s ease-out,opacity .2s ease-out}
+.samura-press:active:not(:disabled){transform:scale(.97)}
+.samura-success-pop{animation:samura-success .45s ease-out both}
+@keyframes samura-success{from{opacity:0;transform:scale(.96)}60%{opacity:1;transform:scale(1.02)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.samura-success-pop{animation:none!important}.samura-press{transition:none!important}.samura-press:active:not(:disabled){transform:none}}

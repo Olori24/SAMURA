@@ -7,5 +7,10 @@ describe("MCP URL validation", () => {
     expect(() => validateMcpUrl("https://localhost/mcp")).toThrow();
     expect(() => validateMcpUrl("https://192.168.1.1/mcp")).toThrow();
     expect(() => validateMcpUrl("https://10.0.0.5/mcp")).toThrow();
+    expect(() => validateMcpUrl("https://100.64.0.1/mcp")).toThrow();
+    expect(() => validateMcpUrl("https://169.254.169.254/latest/meta-data")).toThrow();
+    expect(() => validateMcpUrl("https://[::1]/mcp")).toThrow();
+    expect(() => validateMcpUrl("https://user:pass@example.com/mcp")).toThrow();
+    expect(() => validateMcpUrl("https://service.localhost/mcp")).toThrow();
   });
 });

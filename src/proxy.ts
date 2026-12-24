@@ -26,9 +26,15 @@ function createContentSecurityPolicy(nonce: string): string {
   if (posthogOrigin) connectSources.add(posthogOrigin);
   const clerk = isClerkConfigured();
   if (clerk) {
+    // Clerk documented CSP hosts. The embedded SignIn component also loads
+    // Cloudflare Turnstile and Clerk Protect; without these hosts the card
+    // renders as an empty iframe on preview domains.
     connectSources.add("https://*.clerk.accounts.dev");
     connectSources.add("https://*.clerk.com");
+    connectSources.add("https://*.protect.clerk.com:*");
     connectSources.add("https://clerk-telemetry.com");
+    connectSources.add("https://*.clerk-telemetry.com");
+    connectSources.add("https://challenges.cloudflare.com");
   }
 
   return [
@@ -38,11 +44,11 @@ function createContentSecurityPolicy(nonce: string): string {
     "frame-ancestors 'none'",
     `form-action 'self' https://github.com${clerk ? " https://accounts.google.com https://*.clerk.accounts.dev https://*.clerk.com" : ""}`,
     "img-src 'self' data: https:",
-    "font-src 'self' data: https:",
-    "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${clerk ? " https://*.clerk.accounts.dev https://*.clerk.com" : ""}`,
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${clerk ? " https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com https://challenges.cloudflare.com" : ""}`,
     `connect-src ${Array.from(connectSources).join(" ")}`,
-    ...(clerk ? ["frame-src https://*.clerk.accounts.dev https://*.clerk.com", "worker-src 'self' blob:"] : []),
+    ...(clerk ? ["frame-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com https://challenges.cloudflare.com", "worker-src 'self' blob:"] : []),
     "upgrade-insecure-requests",
   ].join("; ");
 }
