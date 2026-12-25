@@ -67,11 +67,19 @@ export function connectorGrounding(providerIds: readonly string[] | null): Conne
   };
 }
 
+export type StreamAttempt = {
+  provider: string;
+  model: string;
+  outcome: string;
+  elapsedMs: number;
+};
+
 export type StreamMeta = {
   model: string;
   provider: string;
   elapsedMs?: number;
   firstTokenMs?: number | null;
+  attempts?: StreamAttempt[];
 };
 
 export function formatStreamMeta(meta: StreamMeta): string {
@@ -79,6 +87,14 @@ export function formatStreamMeta(meta: StreamMeta): string {
   if (typeof meta.elapsedMs === "number") parts.push(Math.max(0, Math.round(meta.elapsedMs / 1000)) + "s");
   if (typeof meta.firstTokenMs === "number") {
     parts.push("first token " + Math.max(0, Math.round(meta.firstTokenMs / 100) / 10) + "s");
+  }
+  // A provider that failed before fallback answered is named, never
+  // silent: on 25 Dec 2026 a Gemini timeout hid behind an OpenRouter
+  // answer and the picker looked broken with no explanation.
+  for (const attempt of meta.attempts ?? []) {
+    if (attempt.outcome === "answered") continue;
+    const waited = Math.max(1, Math.round(attempt.elapsedMs / 1000));
+    parts.push(attempt.model + " via " + attempt.provider + " did not answer (" + attempt.outcome + ", " + waited + "s), fell back");
   }
   return parts.join(" · ");
 }

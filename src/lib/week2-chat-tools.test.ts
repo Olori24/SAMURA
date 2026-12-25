@@ -84,6 +84,29 @@ describe("week 2 chat tools", () => {
       .toBe("gemini-test via gemini · 4s · first token 0.9s");
   });
 
+  it("stream metadata names a failed provider instead of hiding the fallback", () => {
+    const meta = formatStreamMeta({
+      model: "openrouter/free", provider: "openrouter", elapsedMs: 25_000, firstTokenMs: 24_800,
+      attempts: [
+        { provider: "gemini", model: "gemini-3.8-flash", outcome: "first token timeout after 12000ms", elapsedMs: 12_000 },
+        { provider: "openrouter", model: "openrouter/free", outcome: "answered", elapsedMs: 12_800 },
+      ],
+    });
+    expect(meta).toContain("gemini-3.8-flash via gemini did not answer (first token timeout after 12000ms, 12s), fell back");
+  });
+
+  it("chat streaming applies provider reasoning caps and the explicit-pick budget", () => {
+    const route = read("src/app/api/chat/route.ts");
+    const provider = read("src/lib/ai/provider.ts");
+    expect(provider).toContain('reasoning_effort: "low"');
+    expect(route).toContain("...(candidate.extraBody ?? {})");
+    expect(route).toContain("...(ai.extraBody ?? {})");
+    expect(route).toContain('parsed.data.modelId !== "auto"');
+    const page = read("src/app/chat/page.tsx");
+    expect(page).toContain("formatStreamMeta(m.meta)");
+    expect(page).toContain("attempts: event.attempts");
+  });
+
   it("composer exposes model, research, attach and selectors", () => {
     const page = read("src/app/chat/page.tsx");
     expect(page).toContain("/api/chat/options");
