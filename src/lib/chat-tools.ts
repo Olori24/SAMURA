@@ -1,15 +1,16 @@
-import { isSupportedTextFilename } from "@/lib/file-analysis";
+import { isSupportedAnalysisFilename } from "@/lib/file-analysis";
 
 export const CHAT_ATTACHMENT_MAX_CHARS = 30_000;
 export const CHAT_ATTACHMENT_MAX_BYTES = 120_000;
 
 export type ChatAttachment = { name: string; content: string };
 
-/** Honest attachment limits: text-like files only. PDF, DOCX, XLSX and
- * images are rejected with the reason, never silently mangled. */
+/** Honest attachment limits: text files attach directly; PDF, DOCX and
+ * XLSX attach as server-extracted text. Images are rejected with the
+ * reason, never silently mangled. */
 export function validateChatAttachment(attachment: ChatAttachment): string | null {
-  if (!isSupportedTextFilename(attachment.name)) {
-    return "Attachments support text files only (TXT, Markdown, CSV, JSON and source code). PDF, DOCX, XLSX and images are not supported in chat yet.";
+  if (!isSupportedAnalysisFilename(attachment.name)) {
+    return "Attachments support PDF, DOCX, XLSX and text files (TXT, Markdown, CSV, JSON and source code). Images are not supported in chat yet.";
   }
   if (!attachment.content.trim()) return "The attached file is empty.";
   if (attachment.content.includes(String.fromCharCode(0))) return "This file contains binary data and cannot be attached as text.";

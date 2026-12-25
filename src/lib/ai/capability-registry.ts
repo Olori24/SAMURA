@@ -72,7 +72,7 @@ export function buildCapabilityRegistry(input: CapabilityInputs): Capability[] {
       id: "file_analysis",
       name: "Text file analysis and citations",
       status: input.runtimeConfigured && input.chatConfigured ? "available" : "needs_configuration",
-      description: "Analyze TXT, Markdown, CSV, JSON, logs, and source-code text with source line citations. PDF and Office extraction are not yet supported.",
+      description: "Analyze PDF, DOCX, XLSX, TXT, Markdown, CSV, JSON, logs, and source-code text with source line citations. Scanned PDFs cannot be read (no OCR).",
       ...(!input.runtimeConfigured
         ? { requirement: "Application database and authentication configuration" }
         : !input.chatConfigured

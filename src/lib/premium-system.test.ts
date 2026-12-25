@@ -10,6 +10,7 @@ const memorial = readFileSync(new URL("../app/memorial/page.tsx", import.meta.ur
 const currencyNote = readFileSync(new URL("../components/currency-note.tsx", import.meta.url), "utf8");
 const chatSource = chat;
 const loading = readFileSync(new URL("../components/samura-loading.tsx", import.meta.url), "utf8");
+const tabBar = readFileSync(new URL("../components/mobile-tab-bar.tsx", import.meta.url), "utf8");
 const loginSource = login;
 
 describe("SAMURA premium system", () => {
@@ -25,11 +26,15 @@ describe("SAMURA premium system", () => {
   });
 
   it("mobile tab bar has five labelled destinations and a clear active state", () => {
-    expect(chat).toContain('className="samura-tabbar"');
-    expect(chat).toContain('aria-current="page"');
-    for (const label of ["Chat", "Search", "Studio", "Workspace", "More"]) {
-      expect(chat).toContain(`<span>${label}</span>`);
+    // One pattern for chat and studio, rendered once from the layout.
+    expect(tabBar).toContain('className="samura-tabbar"');
+    expect(tabBar).toContain('aria-current={active ? "page" : undefined}');
+    expect(chat).not.toContain('className="samura-tabbar"');
+    for (const label of ["Chat", "Workspace", "Studio", "Files", "Connect"]) {
+      expect(tabBar).toContain(`label: "${label}"`);
     }
+    expect(tabBar).toContain('pathname.startsWith("/chat")');
+    expect(css).toContain("body:has(.samura-sidebar-open) .samura-tabbar");
     expect(css).toContain(".samura-tabbar .samura-tab-active:after");
     expect(css).toContain(".samura-message-actions button span");
     expect(chat).toContain('aria-label="Tools"');

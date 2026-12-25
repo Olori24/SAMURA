@@ -42,7 +42,9 @@ describe("week 2 chat tools", () => {
 
   it("attachments accept text and reject PDF with the honest reason", () => {
     expect(validateChatAttachment({ name: "notes.md", content: "hello" })).toBeNull();
-    expect(validateChatAttachment({ name: "report.pdf", content: "hello" })).toContain("not supported in chat yet");
+    expect(validateChatAttachment({ name: "report.pdf", content: "extracted text" })).toBeNull();
+    expect(validateChatAttachment({ name: "sheet.xlsx", content: "a\tb" })).toBeNull();
+    expect(validateChatAttachment({ name: "photo.png", content: "hello" })).toContain("Images are not supported");
     expect(validateChatAttachment({ name: "big.txt", content: "x".repeat(30_001) })).toContain("30,000");
     expect(composeMessageWithAttachment("Review", { name: "a.txt", content: "body" }))
       .toContain("[Attached file: a.txt]");
