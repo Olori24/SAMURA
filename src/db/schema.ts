@@ -90,6 +90,10 @@ export const messages = pgTable("message", {
   role: varchar("role", { length: 16 }).notNull(),
   content: text("content").notNull(),
   status: varchar("status", { length: 24 }).notNull().default("complete"),
+  model: varchar("model", { length: 120 }),
+  provider: varchar("provider", { length: 48 }),
+  elapsedMs: integer("elapsed_ms"),
+  firstTokenMs: integer("first_token_ms"),
   requestId: uuid("request_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

@@ -15,6 +15,7 @@ import { geminiGroundedSearch } from "@/lib/research/gemini-grounded";
 import { linkAbortSignal } from "@/lib/abort-signal";
 import { buildProviderMessages } from "@/lib/ai/provider-messages";
 import { continuationMessages, needsContinuation } from "@/lib/ai/complete-output";
+import { describeAttemptError, firstTokenBudgetMs, openWithFirstToken, type ProviderAttemptLog } from "@/lib/ai/first-token";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -241,19 +242,33 @@ export async function POST(request: Request) {
   const candidates = chatCandidates;
   let lastError: unknown = null;
   let opened: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk> | null = null;
-  for (const candidate of candidates) {
+  // Every attempt is logged and surfaced in meta/done: a provider
+  // failing silently behind fallback hid a 51s turn on 25 Dec 2026.
+  const attempts: ProviderAttemptLog[] = [];
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index];
+    const attemptStartedAt = Date.now();
     try {
-      opened = await candidate.client.chat.completions.create({
-        model: candidate.model,
-        messages: providerMessages,
-        stream: true,
-        ...(candidate.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
-        max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
-      }, { signal: abortController.signal });
+      const result = await openWithFirstToken(
+        (signal) => candidate.client.chat.completions.create({
+          model: candidate.model,
+          messages: providerMessages,
+          stream: true,
+          ...(candidate.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
+          max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
+        }, { signal }),
+        firstTokenBudgetMs(index, candidates.length),
+        abortController.signal,
+      );
+      opened = result.stream;
       ai = candidate;
+      attempts.push({ provider: candidate.provider, model: candidate.model, outcome: "answered", elapsedMs: Date.now() - attemptStartedAt });
       break;
     } catch (error) {
       lastError = error;
+      const outcome = describeAttemptError(error);
+      attempts.push({ provider: candidate.provider, model: candidate.model, outcome, elapsedMs: Date.now() - attemptStartedAt });
+      console.warn("[SAMURA] chat provider attempt failed", candidate.provider, candidate.model, outcome);
       if (abortController.signal.aborted) break;
     }
   }
@@ -286,7 +301,7 @@ export async function POST(request: Request) {
     async start(controller) {
       let outcome = "complete";
       const emit = (payload: Record<string, unknown>) => controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\n\n"));
-      emit({ type: "meta", provider: ai.provider, model: ai.model, elapsedMs: Date.now() - requestStartedAt });
+      emit({ type: "meta", provider: ai.provider, model: ai.model, elapsedMs: Date.now() - requestStartedAt, attempts });
       if (!setup.editState) emit({ type: "user_message", id: userMessage.id });
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       try {
@@ -375,6 +390,8 @@ export async function POST(request: Request) {
                     await tx.insert(messages).values({
                       conversationId: conversation.id, userId: user.id, role: "assistant",
                       content: fullText, status: "complete",
+                      model: ai.model, provider: ai.provider,
+                      elapsedMs: Date.now() - requestStartedAt, firstTokenMs,
                     });
                     await tx.update(conversations).set({ updatedAt: new Date() })
                       .where(and(eq(conversations.id, conversation.id), eq(conversations.userId, user.id)));
@@ -393,6 +410,8 @@ export async function POST(request: Request) {
                 await tx.insert(messages).values({
                   conversationId: conversation.id, userId: user.id, role: "assistant",
                   content: fullText, status: outcome === "complete" ? "complete" : "partial",
+                  model: ai.model, provider: ai.provider,
+                  elapsedMs: Date.now() - requestStartedAt, firstTokenMs,
                 });
                 saved = true;
               }
@@ -401,6 +420,7 @@ export async function POST(request: Request) {
           await tx.insert(usageRecords).values({
             userId: user.id, conversationId: conversation.id, provider: ai.provider,
             model: ai.model, inputTokens, outputTokens, status: outcome,
+            metadata: { attempts, elapsedMs: Date.now() - requestStartedAt, firstTokenMs },
           });
           return { saved, userMessageId: savedUserMessageId };
         }).catch(() => ({ saved: false, userMessageId: undefined }));
@@ -412,7 +432,7 @@ export async function POST(request: Request) {
         try {
           if (responseUnsaved) emit({ type: "done", status: "unsaved" });
           else if (outcome === "failed") emit({ type: "error", message: setup.editState ? "The edit failed. Your previous messages were preserved." : "Generation stopped unexpectedly. Refresh the conversation to see any saved partial response." });
-          else emit({ type: "done", status: outcome, elapsedMs: Date.now() - requestStartedAt, firstTokenMs, model: ai.model, provider: ai.provider });
+          else emit({ type: "done", status: outcome, elapsedMs: Date.now() - requestStartedAt, firstTokenMs, model: ai.model, provider: ai.provider, attempts });
           controller.close();
         } catch { /* client cancelled the stream */ }
       }

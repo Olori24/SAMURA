@@ -27,7 +27,7 @@ if (!url) {
 }
 
 const sqlTexts = await Promise.all(
-  ["0005_user_documents.sql", "0006_workspace_features.sql", "0007_clerk_user_link.sql", "0008_scheduled_task_runs.sql", "0009_agent_run_worker.sql"].map((name) =>
+  ["0005_user_documents.sql", "0006_workspace_features.sql", "0007_clerk_user_link.sql", "0008_scheduled_task_runs.sql", "0009_agent_run_worker.sql", "0010_message_metadata.sql"].map((name) =>
     readFile(new URL(`../drizzle/${name}`, import.meta.url), "utf8"),
   ),
 );

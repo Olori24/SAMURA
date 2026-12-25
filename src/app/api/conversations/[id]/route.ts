@@ -47,7 +47,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         ? and(eq(messages.conversationId, id), eq(messages.userId, user.id), cursorFilter)
         : and(eq(messages.conversationId, id), eq(messages.userId, user.id));
       const rows = await tx.select({
-        id: messages.id, role: messages.role, content: messages.content, status: messages.status, requestId: messages.requestId, createdAt: messages.createdAt,
+        id: messages.id, role: messages.role, content: messages.content, status: messages.status, requestId: messages.requestId, createdAt: messages.createdAt, model: messages.model, provider: messages.provider, elapsedMs: messages.elapsedMs, firstTokenMs: messages.firstTokenMs,
       }).from(messages).where(historyFilter)
         .orderBy(desc(cursorTimestamp), desc(messages.id))
         .limit(501);
@@ -56,7 +56,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       const oldest = page[page.length - 1];
       return {
         conversation,
-        messages: page.reverse(),
+        messages: page.reverse().map((row) => ({
+          ...row,
+          meta: row.model ? { model: row.model, provider: row.provider ?? "", elapsedMs: row.elapsedMs ?? undefined, firstTokenMs: row.firstTokenMs } : undefined,
+        })),
         hasMoreMessages,
         nextCursor: hasMoreMessages && oldest ? { createdAt: oldest.createdAt.toISOString(), id: oldest.id } : null,
       };
