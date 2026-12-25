@@ -9,6 +9,11 @@ describe("first token budget", () => {
     expect(firstTokenBudgetMs(1, 2)).toBe(90_000);
     expect(firstTokenBudgetMs(0, 1)).toBe(90_000);
   });
+  it("gives an explicit user pick 45s before fallback swaps it away", () => {
+    expect(firstTokenBudgetMs(0, 2, true)).toBe(45_000);
+    expect(firstTokenBudgetMs(1, 2, true)).toBe(90_000);
+    expect(firstTokenBudgetMs(0, 2, false)).toBe(12_000);
+  });
   it("sanitises attempt errors", () => {
     expect(describeAttemptError(Object.assign(new Error("bad key api_key=abc123 https://x.test/?k=1"), { status: 400 })))
       .not.toContain("abc123");

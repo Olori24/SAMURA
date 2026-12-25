@@ -5,7 +5,12 @@ import { getAIProviderConfig, getAIProviderConfigs, orderChatProviderConfigs } f
 
 export { getAIProviderConfig, getAIProviderConfigs } from "@/lib/ai/provider-config";
 
-function clientFor(config: ReturnType<typeof getAIProviderConfig>) {
+function clientFor(config: ReturnType<typeof getAIProviderConfig>): {
+  client: OpenAI;
+  provider: ReturnType<typeof getAIProviderConfig>["provider"];
+  model: string;
+  extraBody?: Record<string, unknown>;
+} {
   const client = new OpenAI({
     apiKey: config.apiKey,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),
@@ -22,7 +27,15 @@ function clientFor(config: ReturnType<typeof getAIProviderConfig>) {
     // answer so the budget goes to real content.
     ...(config.provider === "openrouter"
       ? { extraBody: { reasoning: { effort: "low", exclude: true } } }
-      : {}),
+      : config.provider === "gemini"
+        // Gemini 3.8 Flash defaults to medium thinking and works
+        // harder on complex tasks; uncapped, its first content token
+        // missed the 12s chat budget in production on 25 Dec 2026
+        // ("first token timeout after 12000ms") and the turn silently
+        // fell back. The OpenAI-compatible layer maps reasoning_effort
+        // to thinking level; low is valid, minimal is rejected.
+        ? { extraBody: { reasoning_effort: "low" } }
+        : {}),
   };
 }
 
