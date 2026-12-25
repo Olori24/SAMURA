@@ -1,7 +1,7 @@
 import "server-only";
 import OpenAI from "openai";
 import { getServerEnv } from "@/lib/env";
-import { getAIProviderConfig, getAIProviderConfigs } from "@/lib/ai/provider-config";
+import { getAIProviderConfig, getAIProviderConfigs, orderChatProviderConfigs } from "@/lib/ai/provider-config";
 
 export { getAIProviderConfig, getAIProviderConfigs } from "@/lib/ai/provider-config";
 
@@ -38,4 +38,12 @@ export function createAIClient(env: ReturnType<typeof getServerEnv>) {
  */
 export function createAIClients(env: ReturnType<typeof getServerEnv>) {
   return getAIProviderConfigs(env).map(clientFor);
+}
+
+
+/** Chat clients in speed order, or null for an unconfigured model id. */
+export function createChatAIClients(env: ReturnType<typeof getServerEnv>, requestedModelId?: string) {
+  const configs = orderChatProviderConfigs(env, requestedModelId);
+  if (!configs) return null;
+  return configs.map(clientFor);
 }
