@@ -7,9 +7,14 @@ export type ProviderAttemptLog = {
 
 /** Non-last providers get a short first-token budget so a silent or
  * slow provider never holds the turn hostage; the last provider gets
- * a long budget because there is nothing behind it. */
-export function firstTokenBudgetMs(index: number, total: number): number {
-  return index < total - 1 ? 12_000 : 90_000;
+ * a long budget because there is nothing behind it. An explicit user
+ * pick is the exception: silently swapping the chosen model after
+ * 12s broke picker trust on 25 Dec 2026, so it gets 45s. */
+export function firstTokenBudgetMs(index: number, total: number, explicitPick = false): number {
+  if (index >= total - 1) return 90_000;
+  // A model the user explicitly picked gets a real chance to answer
+  // before fallback swaps it away; Auto keeps the short budget.
+  return explicitPick && index === 0 ? 45_000 : 12_000;
 }
 
 export function describeAttemptError(error: unknown): string {

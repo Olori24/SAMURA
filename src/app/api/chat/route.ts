@@ -256,8 +256,12 @@ export async function POST(request: Request) {
           stream: true,
           ...(candidate.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
           max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 6000) : env.SAMURA_MAX_OUTPUT_TOKENS,
-        }, { signal }),
-        firstTokenBudgetMs(index, candidates.length),
+          // Provider reasoning caps (Gemini reasoning_effort low,
+          // OpenRouter reasoning low) must reach the streaming call;
+          // before this they only applied to non-streaming paths.
+          ...(candidate.extraBody ?? {}),
+        } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming, { signal }),
+        firstTokenBudgetMs(index, candidates.length, Boolean(parsed.data.modelId && parsed.data.modelId !== "auto")),
         abortController.signal,
       );
       opened = result.stream;
@@ -345,7 +349,8 @@ export async function POST(request: Request) {
             stream: true,
             ...(ai.provider === "gemini" ? {} : { stream_options: { include_usage: true } }),
             max_tokens: parsed.data.mode === "code" ? Math.min(env.SAMURA_CODE_MAX_OUTPUT_TOKENS, 4000) : env.SAMURA_MAX_OUTPUT_TOKENS,
-          }, { signal: abortController.signal });
+            ...(ai.extraBody ?? {}),
+          } as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming, { signal: abortController.signal });
         }
         if (!fullText.trim()) outcome = "empty";
       } catch {
