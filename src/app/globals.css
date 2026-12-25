@@ -829,3 +829,17 @@ body:has(.samura-memorial) .samura-pwa{display:none}
 .samura-success-pop{animation:samura-success .45s ease-out both}
 @keyframes samura-success{from{opacity:0;transform:scale(.96)}60%{opacity:1;transform:scale(1.02)}to{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.samura-success-pop{animation:none!important}.samura-press{transition:none!important}.samura-press:active:not(:disabled){transform:none}}
+
+/* Files and mobile polish 2026-12-25: one tab pattern on chat and studio.
+   The bar hides while the history drawer is open, and the composer dock
+   reclaims the reserved tab space while the keyboard is open. */
+@media (max-width:767px){
+  body:has(.samura-sidebar-open) .samura-tabbar{display:none}
+  body:has(.samura-composer-input:focus) .samura-composer-dock{padding-bottom:max(8px,env(safe-area-inset-bottom))!important}
+  .samura-tabbar a:focus-visible{outline:2px solid var(--samura-mint);outline-offset:-2px}
+  .samura-sidebar nav button{min-height:44px}
+  .samura-composer select{max-width:44vw}
+}
+@media (forced-colors:active){
+  .samura-tabbar a[aria-current="page"]{outline:2px solid Highlight;outline-offset:-2px}
+}

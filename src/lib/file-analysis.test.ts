@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  isExtractableFilename,
+  isSupportedAnalysisFilename,
   isSupportedTextFilename,
   numberFileAnalysisLines,
   validateFileAnalysisCitations,
@@ -11,6 +13,11 @@ describe("file analysis text validation", () => {
     expect(isSupportedTextFilename("notes.md")).toBe(true);
     expect(isSupportedTextFilename("data.CSV")).toBe(true);
     expect(isSupportedTextFilename("report.pdf")).toBe(false);
+    expect(isExtractableFilename("report.PDF")).toBe(true);
+    expect(isExtractableFilename("book.xlsx")).toBe(true);
+    expect(isExtractableFilename("../report.pdf")).toBe(false);
+    expect(isSupportedAnalysisFilename("report.docx")).toBe(true);
+    expect(validateFileAnalysisText("report.pdf", "extracted text")).toBeNull();
     expect(isSupportedTextFilename("../secret.txt")).toBe(false);
   });
 

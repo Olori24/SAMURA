@@ -8,10 +8,30 @@ const supportedExtensions = new Set([
   ".yml", ".log", ".sql", ".css", ".sh", ".toml", ".ini",
 ]);
 
+export const BINARY_EXTRACT_EXTENSIONS = [".pdf", ".docx", ".xlsx"] as const;
+export const MAX_EXTRACT_UPLOAD_BYTES_LABEL = "4 MB";
+export const FILE_ACCEPT = ".txt,.md,.markdown,.csv,.tsv,.json,.jsonl,.js,.jsx,.ts,.tsx,.py,.html,.xml,.yaml,.yml,.log,.sql,.css,.sh,.toml,.ini,.pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function hasSafeFilename(filename: string) {
+  return Boolean(filename) && filename.length <= 180 && !filename.includes("/") && !filename.includes(String.fromCharCode(92)) && ![...filename].some(char => char.charCodeAt(0) < 32);
+}
+
 export function isSupportedTextFilename(filename: string) {
-  if (!filename || filename.length > 180 || filename.includes("/") || filename.includes(String.fromCharCode(92)) || [...filename].some(char => char.charCodeAt(0) < 32)) return false;
+  if (!hasSafeFilename(filename)) return false;
   const dot = filename.lastIndexOf(".");
   return dot > 0 && supportedExtensions.has(filename.slice(dot).toLowerCase());
+}
+
+/** PDF, DOCX and XLSX are extracted to text on the server first; the
+ * extracted text is what gets analyzed or attached, never the binary. */
+export function isExtractableFilename(filename: string) {
+  if (!hasSafeFilename(filename)) return false;
+  const dot = filename.lastIndexOf(".");
+  return dot > 0 && (BINARY_EXTRACT_EXTENSIONS as readonly string[]).includes(filename.slice(dot).toLowerCase());
+}
+
+export function isSupportedAnalysisFilename(filename: string) {
+  return isSupportedTextFilename(filename) || isExtractableFilename(filename);
 }
 
 function normalizeFileLineEndings(content: string) {
@@ -20,7 +40,7 @@ function normalizeFileLineEndings(content: string) {
   return content.split(carriageReturn + lineFeed).join(lineFeed).split(carriageReturn).join(lineFeed);
 }
 export function validateFileAnalysisText(filename: string, content: string): string | null {
-  if (!isSupportedTextFilename(filename)) return "Choose a supported text file such as TXT, Markdown, CSV, JSON, or source code.";
+  if (!isSupportedAnalysisFilename(filename)) return "Choose a supported file: PDF, DOCX, XLSX, TXT, Markdown, CSV, JSON, or source code.";
   if (!content.trim()) return "The selected file is empty.";
   if (content.includes(String.fromCharCode(0))) return "This file contains binary data and cannot be analyzed as text.";
   if (content.length > MAX_FILE_ANALYSIS_CHARACTERS) return "Text files must be no larger than 60,000 characters.";
