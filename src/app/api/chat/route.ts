@@ -9,7 +9,9 @@ import { checkDistributedRateLimit } from "@/lib/distributed-rate-limit";
 import { getServerEnv } from "@/lib/env";
 import { isRuntimeConfigured } from "@/lib/runtime-config";
 import { parseBoundedJson } from "@/lib/parse-bounded-json";
-import { createAIClient, createAIClients } from "@/lib/ai/provider";
+import { createAIClient, createChatAIClients } from "@/lib/ai/provider";
+import { composeMessageWithAttachment, connectorGrounding, validateChatAttachment, CHAT_ATTACHMENT_MAX_CHARS } from "@/lib/chat-tools";
+import { geminiGroundedSearch } from "@/lib/research/gemini-grounded";
 import { linkAbortSignal } from "@/lib/abort-signal";
 import { buildProviderMessages } from "@/lib/ai/provider-messages";
 import { continuationMessages, needsContinuation } from "@/lib/ai/complete-output";
@@ -23,6 +25,14 @@ const requestSchema = z.object({
   requestId: z.string().uuid(),
   editMessageId: z.string().uuid().optional(),
   mode: z.enum(["chat", "code"]).default("chat"),
+  modelId: z.string().trim().min(1).max(200).optional(),
+  research: z.boolean().default(false),
+  projectId: z.string().uuid().optional(),
+  connectorFocus: z.enum(["GitHub", "Vercel", "Google Drive", "Slack"]).optional(),
+  attachment: z.object({
+    name: z.string().trim().min(1).max(180),
+    content: z.string().min(1).max(CHAT_ATTACHMENT_MAX_CHARS),
+  }).optional(),
 });
 
 export async function POST(request: Request) {
@@ -53,7 +63,7 @@ export async function POST(request: Request) {
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const body = await parseBoundedJson(request, 210_000);
+  const body = await parseBoundedJson(request, 360_000);
   if (!body.ok) return NextResponse.json(
     { error: body.tooLarge ? "That message is too long. The limit is 48,000 characters. Shorten it and try again." : "Invalid JSON request body." },
     { status: body.tooLarge ? 413 : 400 },
@@ -61,6 +71,39 @@ export async function POST(request: Request) {
   const parsed = requestSchema.safeParse(body.value);
   if (!parsed.success) return NextResponse.json({ error: "Invalid message. Check the conversation and message fields." }, { status: 400 });
   if (parsed.data.message.length > env.SAMURA_MAX_INPUT_CHARS) return NextResponse.json({ error: "That message is too long. Please shorten it and try again." }, { status: 413 });
+  if (parsed.data.attachment) {
+    const attachmentError = validateChatAttachment(parsed.data.attachment);
+    if (attachmentError) return NextResponse.json({ error: attachmentError }, { status: 400 });
+  }
+  const storedMessage = composeMessageWithAttachment(parsed.data.message, parsed.data.attachment);
+  // Model pick validated before anything is persisted: an unconfigured
+  // model id is rejected honestly, never silently swapped.
+  const chatCandidates = createChatAIClients(env, parsed.data.modelId);
+  if (!chatCandidates) {
+    return NextResponse.json({ error: "That model is not configured on SAMURA. Pick Auto or a listed model." }, { status: 400 });
+  }
+  let researchContext: string | undefined;
+  if (parsed.data.research) {
+    if (!env.GEMINI_API_KEY || !env.SAMURA_GEMINI_GROUNDING_ENABLED) {
+      return NextResponse.json({ error: "Web research is not configured on SAMURA yet. Turn research off or use Studio Research." }, { status: 503 });
+    }
+    const researchRate = await checkDistributedRateLimit("research:" + user.id, 5, 60_000);
+    if (researchRate.unavailable) return NextResponse.json({ error: "Research is temporarily unavailable." }, { status: 503 });
+    if (!researchRate.allowed) return NextResponse.json({ error: "You've reached the research limit. Try again in a minute." }, { status: 429, headers: { "Retry-After": String(researchRate.retryAfterSeconds) } });
+    try {
+      const grounded = await geminiGroundedSearch({
+        apiKey: env.GEMINI_API_KEY,
+        model: env.SAMURA_GEMINI_MODEL,
+        query: parsed.data.message.slice(0, 500),
+        timeoutMs: 40_000,
+      });
+      researchContext = grounded.answer + "\n\nSources:\n" + grounded.sources
+        .map((source, index) => "[" + (index + 1) + "] " + source.title + " " + source.url)
+        .join("\n");
+    } catch {
+      return NextResponse.json({ error: "Web research could not complete. Your message was not sent; retry or turn research off." }, { status: 502 });
+    }
+  }
 
   type ChatSetup =
     | { status: "not_found" }
@@ -129,14 +172,14 @@ export async function POST(request: Request) {
           .orderBy(desc(messages.createdAt), desc(messages.id))
           .limit(39);
         previousHistory.reverse();
-        history = [...previousHistory, { role: "user", content: parsed.data.message }];
+        history = [...previousHistory, { role: "user", content: storedMessage }];
         userMessage = { id: parsed.data.requestId };
         editState = { targetId: target.id, snapshotIds: snapshot.map((item) => item.id) };
       } else {
         const [prior] = await tx.select({ id: messages.id }).from(messages)
           .where(and(eq(messages.conversationId, conversation.id), eq(messages.userId, user.id))).orderBy(desc(messages.createdAt), desc(messages.id)).limit(1);
         const [createdUserMessage] = await tx.insert(messages).values({
-          conversationId: conversation.id, userId: user.id, role: "user", content: parsed.data.message,
+          conversationId: conversation.id, userId: user.id, role: "user", content: storedMessage,
           status: "complete", requestId: parsed.data.requestId,
         }).returning({ id: messages.id });
         userMessage = createdUserMessage;
@@ -170,21 +213,32 @@ export async function POST(request: Request) {
       .where(eq(projects.userId, user.id)).orderBy(desc(projects.updatedAt)).limit(20);
     const connectorRows = await tx.select({ providerId: accounts.providerId }).from(accounts)
       .where(eq(accounts.userId, user.id));
-    const known: Record<string, string> = { github: "GitHub", "samura-github": "GitHub", "samura-vercel": "Vercel", "samura-google-drive": "Google Drive", "samura-slack": "Slack" };
-    const connected = [...new Set(connectorRows.map((row) => known[row.providerId]).filter(Boolean))];
-    const notConnected = ["GitHub", "Vercel", "Google Drive", "Slack"].filter((name) => !connected.includes(name));
-    return { memories: savedMemories.map((item) => item.content), projects: savedProjects.map((item) => item.name), connectors: { connected, notConnected } };
-  }).catch(() => ({ memories: [] as string[], projects: [] as string[], connectors: undefined }));
-  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 96_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext });
+    let activeProject: { name: string; instructions: string } | undefined;
+    if (parsed.data.projectId) {
+      const [project] = await tx.select({ name: projects.name, instructions: projects.instructions }).from(projects)
+        .where(and(eq(projects.id, parsed.data.projectId), eq(projects.userId, user.id))).limit(1);
+      if (project) activeProject = project;
+    }
+    return {
+      memories: savedMemories.map((item) => item.content),
+      projects: savedProjects.map((item) => item.name),
+      connectors: connectorGrounding(connectorRows.map((row) => row.providerId)),
+      ...(activeProject ? { activeProject } : {}),
+    };
+  }).catch(() => ({
+    memories: [] as string[],
+    projects: [] as string[],
+    connectors: connectorGrounding(null),
+  }));
+  const providerMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = buildProviderMessages(parsed.data.mode, history, 96_000, { userName: user.name ?? undefined, ownerProfile: /bolaji/i.test(user.name ?? "") || ["bakande11@gmail.com", "bolajiakande98@gmail.com"].includes((user.email ?? "").toLowerCase()), ...userContext, connectorFocus: parsed.data.connectorFocus, researchContext });
 
   const abortController = new AbortController();
   const unlinkRequestAbort = linkAbortSignal(request.signal, abortController);
   const requestStartedAt = Date.now();
-  // Fallback chain: chat previously used only the first configured
-  // provider, so one slow or failing provider made chat feel broken
-  // even when another configured provider was healthy.
-  let candidates: ReturnType<typeof createAIClients>;
-  try { candidates = createAIClients(env); } catch { candidates = [ai]; }
+  // Auto routes to the fastest configured provider first (the free
+  // reasoning route measured over 24s in production), explicit picks
+  // go first, and the rest stay as fallback.
+  const candidates = chatCandidates;
   let lastError: unknown = null;
   let opened: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk> | null = null;
   for (const candidate of candidates) {
@@ -313,7 +367,7 @@ export async function POST(request: Request) {
                     conversationId: conversation.id,
                     userId: user.id,
                     role: "user",
-                    content: parsed.data.message,
+                    content: storedMessage,
                     status: "complete",
                     requestId: parsed.data.requestId,
                   }).returning({ id: messages.id });
@@ -358,7 +412,7 @@ export async function POST(request: Request) {
         try {
           if (responseUnsaved) emit({ type: "done", status: "unsaved" });
           else if (outcome === "failed") emit({ type: "error", message: setup.editState ? "The edit failed. Your previous messages were preserved." : "Generation stopped unexpectedly. Refresh the conversation to see any saved partial response." });
-          else emit({ type: "done", status: outcome, elapsedMs: Date.now() - requestStartedAt, firstTokenMs });
+          else emit({ type: "done", status: outcome, elapsedMs: Date.now() - requestStartedAt, firstTokenMs, model: ai.model, provider: ai.provider });
           controller.close();
         } catch { /* client cancelled the stream */ }
       }

@@ -88,3 +88,59 @@ export function getAIProviderConfigs(env: AIProviderEnv): AIProviderConfig[] {
   }
   return chain;
 }
+
+export type ChatModelOption = {
+  id: string;
+  provider: AIProviderConfig["provider"];
+  model: string;
+  label: string;
+};
+
+/** Speed rank measured in production 24 Dec 2026: the selected
+ * openrouter/free reasoning route took over 24s for one sentence.
+ * Auto therefore prefers hosted non-reasoning providers first and
+ * keeps the free reasoning route as fallback, not the default. */
+const SPEED_RANK: Record<AIProviderConfig["provider"], number> = {
+  gemini: 0,
+  openai: 1,
+  ollama: 2,
+  openrouter: 3,
+};
+
+export function chatModelId(config: AIProviderConfig): string {
+  return config.provider + ":" + config.model;
+}
+
+/** Only providers with a configured key are offered. No key, no option. */
+export function getChatModelOptions(env: AIProviderEnv): ChatModelOption[] {
+  return getAIProviderConfigs(env)
+    .slice()
+    .sort((a, b) => SPEED_RANK[a.provider] - SPEED_RANK[b.provider])
+    .map((config) => ({
+      id: chatModelId(config),
+      provider: config.provider,
+      model: config.model,
+      label: config.model + " (" + config.provider + ")",
+    }));
+}
+
+/**
+ * Ordered configs for one chat turn. No explicit pick means Auto:
+ * fastest configured provider first, rest as fallback. An explicit
+ * pick goes first with the same fallback behind it. An id that is
+ * not configured returns null so the caller can reject it honestly
+ * instead of silently using a different model.
+ */
+export function orderChatProviderConfigs(
+  env: AIProviderEnv,
+  requestedModelId?: string,
+): AIProviderConfig[] | null {
+  const configs = getAIProviderConfigs(env)
+    .slice()
+    .sort((a, b) => SPEED_RANK[a.provider] - SPEED_RANK[b.provider]);
+  if (!requestedModelId || requestedModelId === "auto") return configs;
+  const index = configs.findIndex((config) => chatModelId(config) === requestedModelId);
+  if (index < 0) return null;
+  const [chosen] = configs.splice(index, 1);
+  return [chosen, ...configs];
+}
