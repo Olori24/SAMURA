@@ -10,6 +10,8 @@ const memorial = readFileSync(new URL("../app/memorial/page.tsx", import.meta.ur
 const currencyNote = readFileSync(new URL("../components/currency-note.tsx", import.meta.url), "utf8");
 const chatSource = chat;
 const loading = readFileSync(new URL("../components/samura-loading.tsx", import.meta.url), "utf8");
+const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+const studioAgent = readFileSync(new URL("../app/studio/agent/page.tsx", import.meta.url), "utf8");
 const loginSource = login;
 
 describe("SAMURA premium system", () => {
@@ -82,8 +84,22 @@ describe("SAMURA premium system", () => {
     expect(memorial).not.toMatch(/born|died/);
   });
 
+  it("NSOS Agent is a quiet internal link panel, never a floating widget", () => {
+    expect(studioAgent).toContain("NSOS Agent, internal planning");
+    expect(studioAgent).toContain('href="https://agent.nsos.top/"');
+    expect(studioAgent).toContain("practice planning desk");
+    expect(studioAgent).toContain("need owner approval and are never executed by the agent");
+    expect(studioAgent).toContain("Do not enter SAMURA run material, documents, memories, secrets or personal records there.");
+    expect(studioAgent).toContain("Nothing is sent from this page.");
+    expect(studioAgent).not.toContain("agent.nsos.top/widget.js");
+    for (const source of [layout, memorial, landing]) {
+      expect(source).not.toContain("agent.nsos.top/widget.js");
+      expect(source).not.toContain("agent.nsos.top");
+    }
+  });
+
   it("all premium and memorial text carries zero em or en dashes", () => {
-    for (const source of [landing, memorial, currencyNote, chatSource, loginSource, css, worker]) {
+    for (const source of [landing, memorial, currencyNote, chatSource, loginSource, css, worker, studioAgent]) {
       expect(source).not.toContain("\u2014");
       expect(source).not.toContain("\u2013");
     }

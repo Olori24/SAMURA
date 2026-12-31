@@ -347,6 +347,12 @@ export default function AgentPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">Give it a goal. It uses real tools.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">A supervisor delegates to specialist roles that run in parallel: researcher, browser operator, workspace analyst, developer and operations. Every run is stored with checkpoints, handoffs and evidence, so it survives a restart and can resume after a block or failure. Name a public HTTPS page and the browser operator reads it with a verifiable evidence trace. Queue a goal and the background worker runs it while you are away. Anything that writes, publishes, deploys, deletes, spends or contacts people stops for your approval first.</p>
         </header>
+        <section aria-label="NSOS Agent internal planning" className="mb-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-400">NSOS Agent, internal planning</p>
+          <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-300">A separate practice planning desk for SAMURA operations. It plans and drafts only. Money, messages, deletes, publishing and external sends need owner approval and are never executed by the agent. Do not enter SAMURA run material, documents, memories, secrets or personal records there.</p>
+          <a href="https://agent.nsos.top/" target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-teal-300/25 bg-teal-300/[0.06] px-4 text-xs font-bold text-teal-200 hover:bg-teal-300/[0.12]">Open NSOS Agent</a>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Product context samura. Internal plan endpoint POST https://agent.nsos.top/api/internal. Nothing is sent from this page.</p>
+        </section>
         <form onSubmit={submit} className="rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-4">
           <label htmlFor="agent-goal" className="mb-2 block text-xs font-semibold text-slate-300">Goal</label>
           <textarea id="agent-goal" value={goal} onChange={e => setGoal(e.target.value)} maxLength={50000} rows={3} placeholder="Example: Read https://example.com and summarise what the page proves, with evidence." className="w-full resize-y rounded-xl border border-white/10 bg-[#0b0f18] px-4 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-teal-200/40"/>
