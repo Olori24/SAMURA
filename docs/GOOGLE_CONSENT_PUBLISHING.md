@@ -7,7 +7,7 @@ Status: preparation guide only. Nothing in this document changes Google Cloud, C
 - SAMURA AI is live at https://samura-ai.vercel.app and sign-in is handled by Clerk when Clerk keys are configured, with Google sign-in offered through Clerk. See docs/CLERK-SETUP.md.
 - The Clerk Google callback supplied for this task is `https://samura-ai.vercel.app/__clerk/v1/oauth_callback`. Copy the exact Authorized redirect URI from the Clerk dashboard before entering it anywhere; do not type it from memory. The `__clerk` path form indicates a Clerk frontend API proxy on the app domain. A Clerk production instance on a custom domain normally shows a callback on a `clerk.` subdomain of that domain instead. If the dashboard shows a different URI, the dashboard value wins and this guide must be updated.
 - At the start of this task there were no `/privacy` or `/terms` pages in the app. During this task, parallel work on the same branch added summary pages at `src/app/privacy/page.tsx` and `src/app/terms/page.tsx` that reference the legal drafts. They are uncommitted working-tree files at the time of writing, are not deployed, and carry summary text rather than the full counsel-approved policy. The root page `src/app/page.tsx` still redirects to `/chat`, so there is still no public homepage that describes SAMURA. Until the branch is merged and deployed on a verified custom domain, all three URLs Google needs are missing in production.
-- Final-ready legal drafts now exist at docs/legal/PRIVACY_POLICY.md, docs/legal/TERMS_OF_SERVICE.md, and docs/legal/ACCEPTABLE_USE_AND_AI_DISCLOSURE.md. They are not published pages and still need Nigerian legal review, an effective date, a verified address, and confirmation that hello@nsos.top is monitored.
+- Final-ready legal drafts now exist at docs/legal/PRIVACY_POLICY.md, docs/legal/TERMS_OF_SERVICE.md, and docs/legal/ACCEPTABLE_USE_AND_AI_DISCLOSURE.md. They are not published pages and still need Nigerian legal review, an effective date, a verified address, and confirmation that bakande11@gmail.com is monitored.
 - The only brand asset in the repo is an SVG logo at assets/brand/samura-logo.svg, plus SVG icons in public/icons. Google branding needs a raster logo file, so a PNG or JPG export is still needed.
 - The Google Cloud project named for this task is `nsos-colab-connector`, created earlier for the Colab connector work, with an External Testing OAuth consent screen and Bolaji as a test user. Its current branding, declared scopes, OAuth clients, and test users were not inspected for this guide and must be inventoried in the console before any change.
 
@@ -28,7 +28,7 @@ Google also recommends separate projects for testing and production. The clean p
 2. Domain ownership. Brand verification requires verifying ownership of the top private domain behind the homepage, privacy, terms, redirect URI, and JavaScript origins, through Google Search Console with an owner account associated with the project. `samura-ai.vercel.app` sits under `vercel.app`, which Bolaji does not own and cannot verify. A custom domain that Bolaji controls, attached to the Vercel project, is therefore required for verified branding. Plan the homepage, privacy, and terms URLs on that custom domain from the start, because changing domains later means re-verifying branding and updating the Clerk callback.
 3. Clerk instance type. Clerk development instances use shared OAuth credentials; production instances require custom Google credentials and a custom domain for Clerk's frontend API. Confirm in the Clerk dashboard whether the live keys are development or production keys. Publishing a Google consent screen does not convert a Clerk development instance into a production instance, and Google sign-in in production should not run on shared development credentials.
 4. Legal approval. The privacy and terms URLs must serve the counsel-approved final text, not the drafts. Do not link Google to placeholder text with bracketed fields.
-5. Support email. The user support email shown on the consent screen must be a monitored address that Google accepts for the project, and developer contact emails must reach a person who will answer Trust and Safety mail. Confirm hello@nsos.top is monitored and acceptable in the console, or use a Google account or Google Group address that is.
+5. Support email. The user support email shown on the consent screen must be a monitored address that Google accepts for the project, and developer contact emails must reach a person who will answer Trust and Safety mail. Confirm bakande11@gmail.com is monitored and acceptable in the console, or use a Google account or Google Group address that is.
 
 ## 4. URLs and branding fields needed
 
@@ -37,7 +37,7 @@ Prepare these values before opening the console. Replace the domain placeholder 
 | Field | Value needed | Status today |
 | --- | --- | --- |
 | App name | SAMURA AI | Ready. Must match the homepage and product name exactly. |
-| User support email | hello@nsos.top, if monitored and accepted by the console | Confirm monitoring and console acceptance. |
+| User support email | bakande11@gmail.com, if monitored and accepted by the console | Confirm monitoring and console acceptance. |
 | App logo | PNG or JPG, square, 120 by 120 pixels recommended, at most 1 MB | Missing. Export from assets/brand/samura-logo.svg. Uploading a logo triggers brand verification. |
 | Application home page | https://[CUSTOM DOMAIN]/ describing SAMURA, linking privacy and terms | Missing. Root currently redirects to /chat; no homepage description page exists yet. |
 | Privacy policy URL | https://[CUSTOM DOMAIN]/privacy | Summary page added in working tree, not deployed. Full draft text in docs/legal/PRIVACY_POLICY.md pending legal review; page must serve approved text. |
@@ -161,7 +161,7 @@ Implications of adding it:
 1. Project choice: reuse `nsos-colab-connector` or create a dedicated SAMURA production project. Recommendation: dedicated project.
 2. Custom domain: choose and attach a domain Bolaji controls. Without it, brand verification cannot pass and Clerk production instance setup is blocked.
 3. Clerk instance: confirm development or production keys in the live deployment, and approve moving to a production instance with custom Google credentials if needed.
-4. Legal approval: Nigerian counsel review of the three legal drafts, effective date, verified address, registered name spelling, and confirmation that hello@nsos.top is monitored.
+4. Legal approval: Nigerian counsel review of the three legal drafts, effective date, verified address, registered name spelling, and confirmation that bakande11@gmail.com is monitored.
 5. Public pages: approve adding the homepage description, `/privacy`, and `/terms` routes serving the approved text. No src changes were made in this prep task.
 6. Logo export: approve a PNG or JPG logo at 120 by 120 pixels from the existing SVG.
 7. Publish action: approve the Publish app click and branding verification submission in the Google console, performed by Bolaji or expressly delegated in the browser with the exact project and values in section 4.

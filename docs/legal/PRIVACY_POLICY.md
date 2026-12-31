@@ -6,7 +6,7 @@
 - Service: SAMURA AI, currently at https://samura-ai.vercel.app
 - Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria [LEGAL REVIEW: confirm the exact registered legal name, business name registration, and spelling]
 - Registered or business address: [INSERT VERIFIED ADDRESS]
-- Privacy contact: hello@nsos.top [CONFIRM: monitored mailbox and named privacy owner before publication]
+- Privacy contact: bakande11@gmail.com [CONFIRM: monitored mailbox and named privacy owner before publication]
 
 ## 1. Who we are and scope of this policy
 
@@ -143,7 +143,7 @@ In the product today you can:
 - Revoke conversation sharing links and disconnect GitHub, Vercel, Google Drive, and Slack connectors where enabled.
 - Delete your account by typing the confirmation phrase the product requires. This deletes your local SAMURA account row and cascades to your workspace data and stored connector credentials in the SAMURA database. It does not delete your Clerk identity, your Google account, or provider-side copies described in section 9. If you sign in again with the same Clerk or Google identity after deletion, a new empty SAMURA account may be created. Contact us if you also want us to request deletion of your Clerk identity.
 
-For any other request, email hello@nsos.top. We may need to verify your identity before acting. [LEGAL REVIEW: insert response timelines required by NDPA and any other applicable law, the identity verification standard, and the escalation route. Confirm the mailbox is monitored.]
+For any other request, email bakande11@gmail.com. We may need to verify your identity before acting. [LEGAL REVIEW: insert response timelines required by NDPA and any other applicable law, the identity verification standard, and the escalation route. Confirm the mailbox is monitored.]
 
 You may complain to the Nigeria Data Protection Commission (NDPC) if you believe your rights have been violated. [LEGAL REVIEW: insert the NDPC's current complaint channel and, if other markets are served, the relevant regulators.]
 
@@ -167,7 +167,7 @@ We will update the effective date when this policy changes. For material changes
 
 ## 15. Contact
 
-Privacy questions and requests: hello@nsos.top
+Privacy questions and requests: bakande11@gmail.com
 Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria
 Address: [INSERT VERIFIED ADDRESS]
 
