@@ -6,7 +6,7 @@
 - Service: SAMURA AI, currently at https://samura-ai.vercel.app
 - Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria [LEGAL REVIEW: confirm the exact registered legal name, business name registration, and spelling]
 - Registered or business address: [INSERT VERIFIED ADDRESS]
-- Contact: hello@nsos.top [CONFIRM: monitored mailbox before publication]
+- Contact: bakande11@gmail.com [CONFIRM: monitored mailbox before publication]
 
 ## 1. Agreement and scope
 
@@ -20,7 +20,7 @@ SAMURA is currently operated by a single user and is not yet open to the public.
 
 You must be at least 18 years old and able to form a binding contract to use SAMURA. [LEGAL REVIEW: confirm minimum age and age assurance. No age gate exists in the current code.] If you use SAMURA for an organisation, you confirm you are authorised to bind that organisation. [LEGAL REVIEW: decide whether organisation accounts are offered at launch or this sentence is removed.]
 
-You must provide accurate account information, keep your sign-in credentials and connected tokens secure, and promptly tell us at hello@nsos.top if you suspect unauthorised access. You are responsible for activity under your account, including scheduled tasks you enabled and connector actions taken with tokens you connected, except where the activity results from our breach of these Terms or applicable law.
+You must provide accurate account information, keep your sign-in credentials and connected tokens secure, and promptly tell us at bakande11@gmail.com if you suspect unauthorised access. You are responsible for activity under your account, including scheduled tasks you enabled and connector actions taken with tokens you connected, except where the activity results from our breach of these Terms or applicable law.
 
 Sign-in is provided through Clerk, including Google sign-in, or through email and password where enabled. Your use of Google, Clerk, GitHub, Vercel, or any other connected service is also subject to that service's own terms.
 
@@ -89,7 +89,7 @@ SAMURA is provided on an "as available" basis at this stage. We may maintain, mo
 
 ## 11. Suspension, termination, and account deletion
 
-We may restrict, suspend, or terminate your access where reasonably necessary to address a security threat, unlawful use, a material breach of these Terms, abuse of provider resources, or a legal obligation. Where practicable and lawful, we will give notice and a chance to respond or appeal by email to hello@nsos.top. [LEGAL REVIEW: confirm notice, appeal, and consumer rights wording for launch markets.]
+We may restrict, suspend, or terminate your access where reasonably necessary to address a security threat, unlawful use, a material breach of these Terms, abuse of provider resources, or a legal obligation. Where practicable and lawful, we will give notice and a chance to respond or appeal by email to bakande11@gmail.com. [LEGAL REVIEW: confirm notice, appeal, and consumer rights wording for launch markets.]
 
 You may stop using SAMURA at any time and may delete your account in the product by typing the confirmation phrase required. Account deletion deletes your SAMURA workspace data and stored connector credentials from the SAMURA database. It does not delete your Clerk or Google identity, provider-side copies, backups, or content you shared through links that others copied, as explained in the Privacy Policy. Export your data before deleting if you want a copy.
 
@@ -99,7 +99,7 @@ Sections that by their nature should survive termination, including content lice
 
 SAMURA, its software, branding, and documentation are owned by the operator or its licensors. These Terms do not grant you rights in SAMURA branding or software beyond using the service as provided. You must not copy, distribute, reverse engineer, or exploit protected elements of the service except where applicable law or an open-source licence permits it. Open-source components remain under their own licences.
 
-If you believe content in SAMURA infringes your rights, contact hello@nsos.top with enough detail to identify the content and your rights. [LEGAL REVIEW: confirm a copyright notice and takedown process, including any designated agent requirements for launch markets.]
+If you believe content in SAMURA infringes your rights, contact bakande11@gmail.com with enough detail to identify the content and your rights. [LEGAL REVIEW: confirm a copyright notice and takedown process, including any designated agent requirements for launch markets.]
 
 ## 13. Disclaimers
 
@@ -113,7 +113,7 @@ To the maximum extent permitted by applicable law, SAMURA is provided "as is" an
 
 These Terms are governed by the laws of the Federal Republic of Nigeria. [LEGAL REVIEW: confirm governing law, venue, arbitration or court process, language, and preservation of mandatory consumer rights for users outside Nigeria before publication. Do not publish a venue clause that is ineffective or unlawful for the users actually served.]
 
-Before starting formal proceedings, contact hello@nsos.top so we can try to resolve the dispute informally.
+Before starting formal proceedings, contact bakande11@gmail.com so we can try to resolve the dispute informally.
 
 ## 16. Changes to these Terms
 
@@ -127,7 +127,7 @@ If any part of these Terms is held unenforceable, the rest remains in effect and
 
 Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria
 Address: [INSERT VERIFIED ADDRESS]
-Email: hello@nsos.top
+Email: bakande11@gmail.com
 
 ---
 

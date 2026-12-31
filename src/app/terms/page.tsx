@@ -11,7 +11,7 @@ export default function TermsPage() {
     <main className="min-h-dvh bg-[#080b12] px-4 py-10 text-white sm:px-8">
       <article className="mx-auto max-w-3xl space-y-5 text-sm leading-7 text-slate-300">
         <h1 className="text-3xl font-semibold text-white">SAMURA AI Terms of Service</h1>
-        <p>SAMURA AI is operated by NSOS Technology (Olori-oko Ventures, Nigeria). Contact: hello@nsos.top.</p>
+        <p>SAMURA AI is operated by NSOS Technology (Olori-oko Ventures, Nigeria). Contact: <a href="mailto:bakande11@gmail.com" className="text-teal-200 hover:text-white">bakande11@gmail.com</a>.</p>
         <h2 className="text-lg font-semibold text-white">The service</h2>
         <p>SAMURA is an AI workspace: chat, projects, memory, documents, assistants, web research with citations, image generation, file analysis, optional connectors, and scheduled tasks that run automatically as you configure them. SAMURA currently has a single operator user and is not yet open to the public.</p>
         <h2 className="text-lg font-semibold text-white">AI output</h2>
@@ -22,7 +22,7 @@ export default function TermsPage() {
         <p>The service is provided as available, without warranty. Features that depend on external providers may be interrupted by those providers. Nothing in these terms limits liability that cannot be limited under Nigerian law.</p>
         <h2 className="text-lg font-semibold text-white">Status</h2>
         <p>The full terms text is final-ready and awaiting Nigerian legal review before public launch.</p>
-        <p><Link href="/privacy" className="text-teal-200 hover:text-white">Privacy Policy</Link></p>
+        <p><Link href="/privacy" className="text-teal-200 hover:text-white">Privacy Policy</Link>{" · "}<Link href="/contact" className="text-teal-200 hover:text-white">Contact</Link>{" · "}<Link href="/support" className="text-teal-200 hover:text-white">Support</Link></p>
       </article>
     </main>
   );

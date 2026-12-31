@@ -4,7 +4,7 @@
 
 - Effective date: [EFFECTIVE DATE - insert on approval]
 - Operator: NSOS Technology, operated by Olori-oko Ventures, Nigeria [LEGAL REVIEW: confirm exact registered legal name and spelling]
-- Reports and questions: hello@nsos.top [CONFIRM: monitored mailbox before publication]
+- Reports and questions: bakande11@gmail.com [CONFIRM: monitored mailbox before publication]
 
 This document supplements the SAMURA AI Terms of Service and Privacy Policy. It explains what you must not do with SAMURA and the limits of AI output that you accept when you use the service. [LEGAL REVIEW: confirm incorporation by reference, acceptance mechanics, and which document prevails on conflict.]
 
@@ -69,7 +69,7 @@ Stored GitHub, Vercel, Google Drive, and Slack tokens, including refresh tokens 
 
 ## 6. Reporting abuse, rights complaints, and safety concerns
 
-Email hello@nsos.top to report abuse, a safety concern, a privacy issue, or content that infringes your rights. Include enough detail to identify the content or account and the basis of your complaint. Do not include passwords or tokens in a report.
+Email bakande11@gmail.com to report abuse, a safety concern, a privacy issue, or content that infringes your rights. Include enough detail to identify the content or account and the basis of your complaint. Do not include passwords or tokens in a report.
 
 We will review reports, preserve only the evidence needed, and may remove content, disable sharing links, restrict features, or suspend or terminate accounts that breach these rules, subject to applicable law. Where practicable we will tell the affected user what action was taken and how to appeal by email. [LEGAL REVIEW: confirm triage timelines, notice and appeal wording, copyright takedown process, and any duty to report illegal content to Nigerian authorities. Confirm the mailbox is monitored and an owner is named before publication.]
 

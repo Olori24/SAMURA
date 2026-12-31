@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /chat
+Disallow: /studio/
+Sitemap: https://samura-ai.vercel.app/sitemap.xml
